@@ -1,0 +1,111 @@
+"""Eszközönként: következő indulás, tervezett költség, Miért?, (akkunál) üzemmód; az ütemezőn: szabad teljesítmény."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.util import dt as dt_util
+
+from .const import ESZKOZ
+from .entitas import EszkozEntitas, UtemezoEntitas
+
+AKKU_MODOK = ["toltes", "onfogyasztas", "tartas"]
+
+
+def _tz(t: datetime | None) -> datetime | None:
+    return t.replace(tzinfo=dt_util.get_default_time_zone()) if t else None
+
+
+async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddEntitiesCallback) -> None:
+    koord = entry.runtime_data
+    async_add_entities([SzabadTeljesitmeny(koord, "szabad_teljesitmeny")] if koord.korlat_kw() else [])
+    for sid, sub in entry.subentries.items():
+        if sub.subentry_type != ESZKOZ:
+            continue
+        ent: list[SensorEntity] = [KovetkezoIndulas(koord, sid, "kovetkezo_indulas"),
+                                   TervezettKoltseg(koord, sid, "tervezett_koltseg"), Miert(koord, sid, "miert")]
+        if sub.data.get("tipus") == "akku":
+            ent.append(AkkuMod(koord, sid, "akku_mod"))
+        async_add_entities(ent, config_subentry_id=sid)
+
+
+class KovetkezoIndulas(EszkozEntitas, SensorEntity):
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    @property
+    def native_value(self) -> datetime | None:
+        return _tz(self.i["terv"].kezdes)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        t = self.i["terv"]
+        return {"vege": (v.isoformat() if (v := _tz(t.vege)) else None), "ok": t.ok,
+                "hatarido": (h.isoformat() if (h := _tz(self.i["hatarido"])) else None), "arnyekuzem": True}
+
+
+class TervezettKoltseg(EszkozEntitas, SensorEntity):
+    _attr_device_class = SensorDeviceClass.MONETARY
+    _attr_native_unit_of_measurement = "Ft"
+    _attr_suggested_display_precision = 0
+    _unrecorded_attributes = frozenset({"negyedek"})
+
+    @property
+    def native_value(self) -> float | None:
+        t = self.i["terv"]
+        return t.koltseg_ft if t.negyedek else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        t, i = self.i["terv"], self.i
+        meg = round(t.most_koltseg_ft - t.koltseg_ft, 1) if t.most_koltseg_ft is not None and t.negyedek else None
+        return {"igeny_kwh": i["igeny_kwh"], "soc": i["soc"], "atlag_ar": t.atlag_ar, "most_inditva_ft": t.most_koltseg_ft,
+                "megtakaritas_ft": meg, "hiany_kwh": t.hiany_kwh,
+                "negyedek": [x.strftime("%H:%M") for x in t.negyedek]}
+
+
+class Miert(EszkozEntitas, SensorEntity):
+    _attr_icon = "mdi:help-circle-outline"
+
+    @property
+    def native_value(self) -> str:
+        return self.i["miert"][:255]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"ok": self.i["terv"].ok, **({"akku": self.i["akku_miert"]} if "akku_miert" in self.i else {})}
+
+
+class AkkuMod(EszkozEntitas, SensorEntity):
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = AKKU_MODOK
+
+    @property
+    def native_value(self) -> str | None:
+        return self.i.get("akku_mod")
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"miert": self.i.get("akku_miert"), "arnyekuzem": True}
+
+
+class SzabadTeljesitmeny(UtemezoEntitas, SensorEntity):
+    _attr_device_class = SensorDeviceClass.POWER
+    _attr_native_unit_of_measurement = "kW"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_suggested_display_precision = 2
+
+    @property
+    def native_value(self) -> float | None:
+        d = self.coordinator.data or {}
+        if d.get("korlat_kw") is None or d.get("haz_kw") is None:
+            return None
+        return round(d["korlat_kw"] - d["haz_kw"], 2)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        d = self.coordinator.data or {}
+        return {"korlat_kw": d.get("korlat_kw"), "haz_kw": d.get("haz_kw")}

@@ -1,0 +1,134 @@
+"""Beállítás: az ütemező (árgörbe, többlet, házfogyasztás, kismegszakító) és alfiókként az eszközök."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import voluptuous as vol
+from homeassistant.config_entries import (
+    ConfigEntry, ConfigFlow, ConfigFlowResult, ConfigSubentryFlow, OptionsFlow, SubentryFlowResult,
+)
+from homeassistant.core import callback
+from homeassistant.helpers.selector import (
+    BooleanSelector, EntitySelector, EntitySelectorConfig, NumberSelector, NumberSelectorConfig, NumberSelectorMode,
+    SelectSelector, SelectSelectorConfig, SelectSelectorMode, TextSelector, TimeSelector,
+)
+
+from .const import (
+    CONF_ALAP_KW, CONF_AMPER, CONF_ARGORBE, CONF_CEL_SOC, CONF_DARABOLHATO, CONF_FAZIS, CONF_HATARIDO, CONF_HAZ,
+    CONF_KAPACITAS, CONF_KAPCSOLO, CONF_KW, CONF_KWH, CONF_MIN_SOC, CONF_SOC, CONF_TIPUS, CONF_TOBBLET, DOMAIN, ESZKOZ,
+    TIPUSOK,
+)
+
+
+def _szam(lo: float, hi: float, lep: float, egys: str | None = None) -> NumberSelector:
+    return NumberSelector(NumberSelectorConfig(min=lo, max=hi, step=lep, mode=NumberSelectorMode.BOX,
+                                               **({"unit_of_measurement": egys} if egys else {})))
+
+
+def _opc(kulcs: str, r: dict[str, Any]) -> vol.Optional:
+    return vol.Optional(kulcs, description={"suggested_value": r[kulcs]} if r.get(kulcs) not in (None, "") else None)
+
+
+def _fo_sema(r: dict[str, Any]) -> vol.Schema:
+    return vol.Schema({
+        vol.Required(CONF_ARGORBE, **({"default": r[CONF_ARGORBE]} if r.get(CONF_ARGORBE) else {})): EntitySelector(
+            EntitySelectorConfig(domain="sensor", integration="hu_rezsi")),
+        _opc(CONF_TOBBLET, r): EntitySelector(EntitySelectorConfig(domain="sensor", device_class="power")),
+        _opc(CONF_HAZ, r): EntitySelector(EntitySelectorConfig(domain="sensor", device_class="power")),
+        vol.Required(CONF_FAZIS, default=str(r.get(CONF_FAZIS, "1"))): SelectSelector(SelectSelectorConfig(
+            options=["1", "3"], mode=SelectSelectorMode.LIST, translation_key="fazis")),
+        vol.Required(CONF_AMPER, default=r.get(CONF_AMPER, 0)): _szam(0, 125, 1, "A"),
+        vol.Required(CONF_ALAP_KW, default=r.get(CONF_ALAP_KW, 0.5)): _szam(0, 30, 0.1, "kW"),
+    })
+
+
+def _tisztit(adat: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in adat.items() if v not in (None, "")}
+
+
+class UtemezoFlow(ConfigFlow, domain=DOMAIN):
+    VERSION = 1
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is not None:
+            nev = user_input.pop("nev", None) or "Energia-ütemező"
+            return self.async_create_entry(title=nev, data=_tisztit(user_input))
+        sema = vol.Schema({vol.Required("nev", default="Energia-ütemező"): TextSelector()}).extend(_fo_sema({}).schema)
+        return self.async_show_form(step_id="user", data_schema=sema)
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+        return UtemezoOptions()
+
+    @classmethod
+    @callback
+    def async_get_supported_subentry_types(cls, config_entry: ConfigEntry) -> dict[str, type[ConfigSubentryFlow]]:
+        return {ESZKOZ: EszkozFlow}
+
+
+class UtemezoOptions(OptionsFlow):
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is not None:
+            # a kitörölt választható mező az opciókban üresen marad: a data-beli régit is felülírja
+            return self.async_create_entry(data={CONF_TOBBLET: "", CONF_HAZ: ""} | _tisztit(user_input))
+        r = {**self.config_entry.data, **self.config_entry.options}
+        return self.async_show_form(step_id="init", data_schema=_fo_sema(r))
+
+
+class EszkozFlow(ConfigSubentryFlow):
+    """Egy ütemezett eszköz: előbb név és típus, aztán a típus mezői."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._nev = ""
+        self._tipus = "auto"
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        if user_input is not None:
+            self._nev, self._tipus = user_input["nev"], user_input[CONF_TIPUS]
+            return await self.async_step_reszletek()
+        return self.async_show_form(step_id="user", data_schema=vol.Schema({
+            vol.Required("nev"): TextSelector(),
+            vol.Required(CONF_TIPUS, default="auto"): SelectSelector(SelectSelectorConfig(
+                options=list(TIPUSOK), mode=SelectSelectorMode.LIST, translation_key="tipus")),
+        }))
+
+    async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        regi = self._get_reconfigure_subentry()
+        self._nev, self._tipus = regi.title, regi.data.get(CONF_TIPUS, "fogyaszto")
+        return await self.async_step_reszletek()
+
+    async def async_step_reszletek(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        hibak: dict[str, str] = {}
+        szerk = self.source == "reconfigure"
+        r: dict[str, Any] = dict(self._get_reconfigure_subentry().data) if szerk else {}
+        if user_input is not None:
+            adat = {CONF_TIPUS: self._tipus} | _tisztit(user_input)
+            nev = adat.pop("nev", self._nev)
+            soc_ok = all(adat.get(k) for k in (CONF_SOC, CONF_KAPACITAS, CONF_CEL_SOC))
+            if not soc_ok and not adat.get(CONF_KWH):
+                hibak["base"] = "nincs_igeny"
+            else:
+                if szerk:
+                    return self.async_update_and_abort(self._get_entry(), self._get_reconfigure_subentry(), title=nev, data=adat)
+                return self.async_create_entry(title=nev, data=adat)
+            r = adat
+        t = self._tipus
+        mezok: dict[Any, Any] = {}
+        if szerk:
+            mezok[vol.Required("nev", default=self._nev)] = TextSelector()
+        mezok[vol.Required(CONF_KW, default=r.get(CONF_KW, {"auto": 7.4, "akku": 3.0}.get(t, 2.0)))] = _szam(0.1, 50, 0.1, "kW")
+        if t in ("auto", "akku"):
+            mezok[_opc(CONF_SOC, r)] = EntitySelector(EntitySelectorConfig(domain=["sensor", "input_number", "number"]))
+            mezok[vol.Optional(CONF_KAPACITAS, default=r.get(CONF_KAPACITAS, 60 if t == "auto" else 10))] = _szam(1, 200, 0.5, "kWh")
+            mezok[vol.Optional(CONF_CEL_SOC, default=r.get(CONF_CEL_SOC, 80 if t == "auto" else 100))] = _szam(10, 100, 5, "%")
+        if t == "akku":
+            mezok[vol.Optional(CONF_MIN_SOC, default=r.get(CONF_MIN_SOC, 10))] = _szam(0, 90, 5, "%")
+        mezok[_opc(CONF_KWH, r)] = _szam(0.1, 200, 0.1, "kWh")
+        mezok[vol.Optional(CONF_HATARIDO, default=r.get(CONF_HATARIDO, "07:00:00"))] = TimeSelector()
+        mezok[vol.Optional(CONF_DARABOLHATO, default=r.get(CONF_DARABOLHATO, t != "fogyaszto"))] = BooleanSelector()
+        mezok[_opc(CONF_KAPCSOLO, r)] = EntitySelector(EntitySelectorConfig(domain=["switch", "number", "select", "button"]))
+        return self.async_show_form(step_id="reszletek", data_schema=vol.Schema(mezok), errors=hibak,
+                                    description_placeholders={"nev": self._nev})

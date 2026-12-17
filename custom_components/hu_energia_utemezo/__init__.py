@@ -1,0 +1,47 @@
+"""Energia-ütemező – autótöltő, házi akku és átidőzíthető fogyasztók terve a Rezsikövető árgörbéjéből.
+
+0.1: árnyéküzem – tervez, megmutatja, mit tenne és miért, de semmit nem kapcsol."""
+
+from __future__ import annotations
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.typing import ConfigType
+
+from .const import DOMAIN, PLATFORMS
+from .koordinator import UtemezoKoordinator
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+type UtemezoEntry = ConfigEntry[UtemezoKoordinator]
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    async def _terv(call: ServiceCall) -> ServiceResponse:
+        ki = {}
+        for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+            koord: UtemezoKoordinator = entry.runtime_data
+            ki[entry.title] = koord.valasz()
+        return {"utemezok": ki}
+
+    hass.services.async_register(DOMAIN, "terv", _terv, supports_response=SupportsResponse.ONLY)
+    return True
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: UtemezoEntry) -> bool:
+    koord = UtemezoKoordinator(hass, entry)
+    await koord.async_config_entry_first_refresh()
+    koord.figyel()
+    entry.runtime_data = koord
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(entry.add_update_listener(_ujratolt))
+    return True
+
+
+async def _ujratolt(hass: HomeAssistant, entry: UtemezoEntry) -> None:
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: UtemezoEntry) -> bool:
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

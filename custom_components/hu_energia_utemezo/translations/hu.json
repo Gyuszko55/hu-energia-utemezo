@@ -1,0 +1,141 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Energia-ütemező",
+        "description": "Az ütemező a Rezsikövető árgörbéjéből tervezi meg az autótöltést, a házi akkut és az átidőzíthető fogyasztókat. A 0.1 árnyéküzemben fut: megmutatja, mit tenne és miért, de semmit nem kapcsol.",
+        "data": {
+          "nev": "Név",
+          "argorbe": "Árgörbe (Rezsikövető)",
+          "tobblet": "Napelem-többlet (Rezsikövető, kW)",
+          "haz_teljesitmeny": "A ház pillanatnyi teljesítménye",
+          "fazis": "Fázisok száma",
+          "amper": "Kismegszakító fázisonként",
+          "alap_kw": "A ház várható alapterhelése"
+        },
+        "data_description": {
+          "argorbe": "A villanyfiók Árgörbe szenzora (Rezsikövető 2.6.0+).",
+          "tobblet": "Csak napelemes fióknál; üresen hagyható.",
+          "haz_teljesitmeny": "Ebből látja a mostani szabad teljesítményt; üresen hagyható.",
+          "amper": "0 = nincs korlát. A korlát fázisok × amper × 230 V.",
+          "alap_kw": "A jövő negyedóráiban ennyit foglal le a ház többi fogyasztójának."
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Energia-ütemező beállításai",
+        "data": {
+          "argorbe": "Árgörbe (Rezsikövető)",
+          "tobblet": "Napelem-többlet (Rezsikövető, kW)",
+          "haz_teljesitmeny": "A ház pillanatnyi teljesítménye",
+          "fazis": "Fázisok száma",
+          "amper": "Kismegszakító fázisonként",
+          "alap_kw": "A ház várható alapterhelése"
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "eszkoz": {
+      "initiate_flow": {
+        "user": "Eszköz hozzáadása",
+        "reconfigure": "Módosítás"
+      },
+      "entry_type": "Ütemezett eszköz",
+      "step": {
+        "user": {
+          "title": "Új ütemezett eszköz",
+          "data": {
+            "nev": "Név",
+            "tipus": "Típus"
+          }
+        },
+        "reszletek": {
+          "title": "{nev}",
+          "description": "Autónál és akkunál a töltöttség-szenzorból számol; ha nincs, a fix igényből. A kapcsoló a 0.1-ben csak fel van jegyezve, nem kapcsol.",
+          "data": {
+            "nev": "Név",
+            "teljesitmeny_kw": "Teljesítmény",
+            "soc_entitas": "Töltöttség (SoC)",
+            "kapacitas_kwh": "Kapacitás",
+            "cel_soc": "Cél töltöttség",
+            "min_soc": "Minimum töltöttség",
+            "igeny_kwh": "Fix igény (egy futás vagy töltés)",
+            "hatarido": "Határidő (naponta)",
+            "darabolhato": "Megszakítható (darabokban is mehet)",
+            "kapcsolo": "Kapcsoló (később, valódi üzemhez)"
+          },
+          "data_description": {
+            "teljesitmeny_kw": "Amennyit menet közben a hálózatból vesz.",
+            "hatarido": "Eddig legyen kész (pl. indulás 7:00).",
+            "darabolhato": "Töltő, akku: igen; mosógép, mosogatógép: nem."
+          }
+        }
+      },
+      "error": {
+        "nincs_igeny": "Adj meg töltöttség-szenzort (kapacitással és céllal) vagy fix igényt."
+      },
+      "abort": {
+        "reconfigure_successful": "Elmentve."
+      }
+    }
+  },
+  "selector": {
+    "tipus": {
+      "options": {
+        "auto": "Autótöltő",
+        "akku": "Házi akku",
+        "fogyaszto": "Átidőzíthető fogyasztó"
+      }
+    },
+    "fazis": {
+      "options": {
+        "1": "1 fázis",
+        "3": "3 fázis"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "kovetkezo_indulas": {
+        "name": "Következő indulás"
+      },
+      "tervezett_koltseg": {
+        "name": "Tervezett költség"
+      },
+      "miert": {
+        "name": "Miért?"
+      },
+      "akku_mod": {
+        "name": "Akku üzemmód",
+        "state": {
+          "toltes": "Töltés a hálózatról",
+          "onfogyasztas": "Önfogyasztás",
+          "tartas": "Tartás"
+        }
+      },
+      "szabad_teljesitmeny": {
+        "name": "Szabad teljesítmény"
+      }
+    },
+    "binary_sensor": {
+      "most_menne": {
+        "name": "Most menne"
+      }
+    },
+    "switch": {
+      "azonnal": {
+        "name": "Azonnal"
+      }
+    }
+  },
+  "services": {
+    "terv": {
+      "name": "Terv",
+      "description": "Az összes ütemezett eszköz terve negyedórákkal, indoklással (csak válasz)."
+    }
+  }
+}

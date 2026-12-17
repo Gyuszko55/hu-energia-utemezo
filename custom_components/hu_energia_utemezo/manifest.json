@@ -1,0 +1,12 @@
+{
+  "domain": "hu_energia_utemezo",
+  "name": "Energia-ütemező",
+  "codeowners": ["@Gyuszko55"],
+  "config_flow": true,
+  "documentation": "https://github.com/Gyuszko55/hu-energia-utemezo",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/Gyuszko55/hu-energia-utemezo/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

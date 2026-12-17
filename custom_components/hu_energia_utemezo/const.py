@@ -1,0 +1,27 @@
+"""Energia-ütemező – állandók."""
+
+DOMAIN = "hu_energia_utemezo"
+ESZKOZ = "eszkoz"  # alárendelt bejegyzés: egy ütemezett eszköz (autótöltő, házi akku, átidőzíthető fogyasztó)
+PLATFORMS = ["sensor", "binary_sensor", "switch"]
+FRISSITES_MP = 60
+
+CONF_ARGORBE = "argorbe"  # a Rezsikövető Árgörbe szenzora (pontok attribútum)
+CONF_TOBBLET = "tobblet"  # a Rezsikövető Napelem-többlet szenzora (kW; betap_ar attribútum)
+CONF_HAZ = "haz_teljesitmeny"  # a ház pillanatnyi teljesítménye (W vagy kW)
+CONF_FAZIS = "fazis"
+CONF_AMPER = "amper"  # kismegszakító fázisonként; 0 = nincs korlát
+CONF_ALAP_KW = "alap_kw"  # a ház várható alapterhelése a jövő negyedóráiban
+
+CONF_TIPUS = "tipus"  # auto | akku | fogyaszto
+CONF_KW = "teljesitmeny_kw"
+CONF_KWH = "igeny_kwh"  # fix igény (pl. mosógép egy futása)
+CONF_SOC = "soc_entitas"
+CONF_KAPACITAS = "kapacitas_kwh"
+CONF_CEL_SOC = "cel_soc"
+CONF_MIN_SOC = "min_soc"
+CONF_HATARIDO = "hatarido"  # napi időpont, HH:MM:SS
+CONF_DARABOLHATO = "darabolhato"
+CONF_KAPCSOLO = "kapcsolo"  # 0.1-ben nem kapcsol (árnyéküzem) – csak feljegyzi
+
+TIPUSOK = ("auto", "akku", "fogyaszto")
+HATASFOK = {"auto": 0.9, "akku": 0.95, "fogyaszto": 1.0}  # töltési veszteség: a hálózatból vett / a tárolt

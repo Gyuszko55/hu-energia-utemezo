@@ -1,0 +1,141 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Energy scheduler",
+        "description": "Plans EV charging, home battery and shiftable loads from the Rezsikövető price curve. Version 0.1 runs in shadow mode: it shows what it would do and why, but switches nothing.",
+        "data": {
+          "nev": "Name",
+          "argorbe": "Price curve (Rezsikövető)",
+          "tobblet": "Solar surplus (Rezsikövető, kW)",
+          "haz_teljesitmeny": "House power now",
+          "fazis": "Phases",
+          "amper": "Main breaker per phase",
+          "alap_kw": "Expected base load"
+        },
+        "data_description": {
+          "argorbe": "The electricity account's price curve sensor (Rezsikövető 2.6.0+).",
+          "tobblet": "Solar accounts only; optional.",
+          "haz_teljesitmeny": "Used for the free capacity now; optional.",
+          "amper": "0 = no limit. Limit = phases × amps × 230 V.",
+          "alap_kw": "Reserved for the rest of the house in future quarter-hours."
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Energy scheduler settings",
+        "data": {
+          "argorbe": "Price curve (Rezsikövető)",
+          "tobblet": "Solar surplus (Rezsikövető, kW)",
+          "haz_teljesitmeny": "House power now",
+          "fazis": "Phases",
+          "amper": "Main breaker per phase",
+          "alap_kw": "Expected base load"
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "eszkoz": {
+      "initiate_flow": {
+        "user": "Add device",
+        "reconfigure": "Reconfigure"
+      },
+      "entry_type": "Scheduled device",
+      "step": {
+        "user": {
+          "title": "New scheduled device",
+          "data": {
+            "nev": "Name",
+            "tipus": "Type"
+          }
+        },
+        "reszletek": {
+          "title": "{nev}",
+          "description": "For EVs and batteries the demand comes from the state of charge; otherwise from the fixed demand. The switch is only recorded in 0.1.",
+          "data": {
+            "nev": "Name",
+            "teljesitmeny_kw": "Power",
+            "soc_entitas": "State of charge",
+            "kapacitas_kwh": "Capacity",
+            "cel_soc": "Target charge",
+            "min_soc": "Minimum charge",
+            "igeny_kwh": "Fixed demand (one run or charge)",
+            "hatarido": "Daily deadline",
+            "darabolhato": "Interruptible",
+            "kapcsolo": "Switch (later, for real control)"
+          },
+          "data_description": {
+            "teljesitmeny_kw": "Power drawn from the grid while running.",
+            "hatarido": "Must be done by (e.g. departure 07:00).",
+            "darabolhato": "Charger, battery: yes; washing machine: no."
+          }
+        }
+      },
+      "error": {
+        "nincs_igeny": "Set a state of charge sensor (with capacity and target) or a fixed demand."
+      },
+      "abort": {
+        "reconfigure_successful": "Saved."
+      }
+    }
+  },
+  "selector": {
+    "tipus": {
+      "options": {
+        "auto": "EV charger",
+        "akku": "Home battery",
+        "fogyaszto": "Shiftable load"
+      }
+    },
+    "fazis": {
+      "options": {
+        "1": "Single phase",
+        "3": "Three phase"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "kovetkezo_indulas": {
+        "name": "Next start"
+      },
+      "tervezett_koltseg": {
+        "name": "Planned cost"
+      },
+      "miert": {
+        "name": "Why?"
+      },
+      "akku_mod": {
+        "name": "Battery mode",
+        "state": {
+          "toltes": "Grid charging",
+          "onfogyasztas": "Self-consumption",
+          "tartas": "Hold"
+        }
+      },
+      "szabad_teljesitmeny": {
+        "name": "Free capacity"
+      }
+    },
+    "binary_sensor": {
+      "most_menne": {
+        "name": "Would run now"
+      }
+    },
+    "switch": {
+      "azonnal": {
+        "name": "Now"
+      }
+    }
+  },
+  "services": {
+    "terv": {
+      "name": "Plan",
+      "description": "The plan of every scheduled device with quarter-hours and reasons (response only)."
+    }
+  }
+}
