@@ -25,4 +25,4 @@ class MostMenne(EszkozEntitas, BinarySensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict:
-        return {"ok": self.i["terv"].ok, "arnyekuzem": True}
+        return {"ok": self.i["terv"].ok, "arnyekuzem": not self.i.get("vezerles", False)}

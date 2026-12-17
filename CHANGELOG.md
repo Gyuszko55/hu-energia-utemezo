@@ -1,5 +1,16 @@
 # Változásnapló
 
+## 0.2.0 – 2026-12-17
+
+Valódi kapcsolás, eszközönként bekapcsolható – alapból továbbra is árnyéküzem.
+
+- **Vezérlés** kapcsoló eszközönként (alapból ki). Bekapcsolva az ütemező a beállított kapcsolót a terv szerint kezeli: kapcsoló / input_boolean be-ki, töltőáram (number / input_number, A) a korlát szerinti árammal, nyomógomb (indítás).
+- Hibabiztos: csak azt kapcsolja ki, amit ő kapcsolt be; ha kézzel kikapcsolják, a határidőig nem nyúl hozzá; nem elérhető eszközhöz és árgörbe nélkül nem nyúl.
+- A nem megszakítható fogyasztó egyszer indul, a futás végéig megy, utána a ciklusban kész.
+- Fix igénynél (töltöttség-szenzor nélkül) a ténylegesen leadott energia csökkenti a hátralévő igényt; az állapot újraindítás után megmarad.
+- A saját, bekapcsolt eszközök teljesítményét a házmérőből levonja, így nem foglalja kétszer a korlátot.
+- Javítás: az árgörbe változásakor az újratervezés a Home Assistant eseményhurkában indul (eddig hibát írt a naplóba).
+
 ## 0.1.0 – 2026-12-17
 
 Első változat, árnyéküzemben (nem kapcsol).

@@ -10,15 +10,17 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_ALAP_KW, CONF_AMPER, CONF_ARGORBE, CONF_CEL_SOC, CONF_DARABOLHATO, CONF_FAZIS, CONF_HATARIDO, CONF_HAZ,
-    CONF_KAPACITAS, CONF_KW, CONF_KWH, CONF_MIN_SOC, CONF_SOC, CONF_TIPUS, CONF_TOBBLET, DOMAIN, ESZKOZ, FRISSITES_MP,
+    CONF_KAPACITAS, CONF_KAPCSOLO, CONF_KW, CONF_KWH, CONF_MIN_SOC, CONF_SOC, CONF_TIPUS, CONF_TOBBLET, DOMAIN, ESZKOZ, FRISSITES_MP,
     HATASFOK,
 )
-from .motor.terv import Ar, Eszkoz, Terv, akku_mod, igeny_kwh, indoklas, kovetkezo_hatarido, tervez
+from .motor.terv import NEGYED, Ar, Eszkoz, Terv, akku_mod, igeny_kwh, indoklas, kovetkezo_hatarido, negyed_kezdete, tervez
+from .motor.vegrehajt import Allapot, aram_a, lepes, uj_ciklus
 
 _LOGGER = logging.getLogger(__name__)
 FESZULTSEG = 230
@@ -51,6 +53,17 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         super().__init__(hass, _LOGGER, name=DOMAIN, update_interval=timedelta(seconds=FRISSITES_MP), config_entry=entry)
         self.azonnal: dict[str, bool] = {}
+        self.vezerles: dict[str, bool] = {}  # 0.2: valódi kapcsolás eszközönként (alapból ki)
+        self.allapot: dict[str, Allapot] = {}
+        self._tar = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
+        self._utolso: datetime | None = None
+
+    async def betolt(self) -> None:
+        d = await self._tar.async_load() or {}
+        self.allapot = {sid: Allapot.betolt(a) for sid, a in (d.get("allapot") or {}).items()}
+
+    def _ment(self) -> None:
+        self._tar.async_delay_save(lambda: {"allapot": {sid: a.adat() for sid, a in self.allapot.items()}}, 5)
 
     @property
     def beall(self) -> dict[str, Any]:
@@ -63,8 +76,12 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def figyel(self) -> None:
         eid = [e for e in (self.beall.get(CONF_ARGORBE), self.beall.get(CONF_TOBBLET)) if e]
         if eid:
-            self.config_entry.async_on_unload(async_track_state_change_event(
-                self.hass, eid, lambda _e: self.hass.async_create_task(self.async_request_refresh())))
+            self.config_entry.async_on_unload(async_track_state_change_event(self.hass, eid, self._valtozott))
+
+    @callback
+    def _valtozott(self, _esemeny: Any) -> None:
+        """Az árgörbe vagy a többlet változott: újratervez (az eseményhurokban, késleltetve összevonva)."""
+        self.config_entry.async_create_background_task(self.hass, self.async_request_refresh(), "ütemező újratervezés")
 
     def korlat_kw(self) -> float | None:
         amper = float(self.beall.get(CONF_AMPER) or 0)
@@ -92,6 +109,12 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
         tobblet_ar = ts.attributes.get("betap_ar") if ts is not None else None
         haz_kw = _kw(self.hass, b.get(CONF_HAZ))
         korlat = self.korlat_kw()
+        dt_s = (most - self._utolso).total_seconds() if self._utolso else 0.0
+        self._utolso = most
+        # a saját (ütemező által bekapcsolt) eszközök teljesítménye a házmérőben már benne van: nem foglal kétszer
+        if haz_kw is not None:
+            haz_kw = max(haz_kw - sum(float(s.data.get(CONF_KW) or 0) for sid, s in self.eszkozok().items()
+                                      if self.allapot.get(sid, Allapot()).sajat), 0.0)
         eszk: list[Eszkoz] = []
         info: dict[str, dict[str, Any]] = {}
         for sid, sub in self.eszkozok().items():
@@ -104,8 +127,12 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 hat = kovetkezo_hatarido(most, o, p)
             igeny = igeny_kwh(tipus, soc=soc, cel_soc=d.get(CONF_CEL_SOC), kapacitas=d.get(CONF_KAPACITAS),
                               fix_kwh=d.get(CONF_KWH), hatasfok=HATASFOK.get(tipus, 1.0))
+            a = self.allapot.setdefault(sid, Allapot())
+            uj_ciklus(a, hat)
+            if igeny is not None and soc is None:
+                igeny = 0.0 if a.kesz else round(max(igeny - a.kesz_kwh, 0.0), 3)  # fix igény: a leadott levonva
             info[sid] = {"nev": sub.title, "tipus": tipus, "soc": soc, "hatarido": hat, "igeny_kwh": igeny}
-            if igeny is None:
+            if igeny is None or a.fut_ig is not None:
                 continue
             eszk.append(Eszkoz(sid, sub.title, tipus, float(d.get(CONF_KW) or 0), igeny, hatarido=hat,
                                darabolhato=bool(d.get(CONF_DARABOLHATO, tipus != "fogyaszto")),
@@ -116,19 +143,83 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                                              tobblet_ar=None if tobblet_ar is None else float(tobblet_ar))}
         ki: dict[str, Any] = {}
         for sid, i in info.items():
+            a = self.allapot[sid]
             terv = tervek.get(sid)
+            if a.fut_ig is not None:  # a nem megszakítható futás tart: a végéig megy
+                n = max(int((a.fut_ig - negyed_kezdete(most)) / NEGYED), 1)
+                terv = Terv(sid, [negyed_kezdete(most) + NEGYED * k for k in range(n)], most=True, ok="fut")
             if terv is None:
                 terv = Terv(sid, ok="nincs_soc")
             i["terv"] = terv
             i["miert"] = (f"{i['nev']}: nincs töltöttség-adat és fix igény – nem tervez." if terv.ok == "nincs_soc"
+                          else f"{i['nev']}: fut {a.fut_ig.strftime('%H:%M')}-ig (egyben, nem szakítja meg)." if terv.ok == "fut"
                           else indoklas(terv, i["nev"], i["hatarido"]))
+            if a.kesz and terv.ok == "nincs_igeny":
+                i["miert"] = f"{i['nev']}: lefutott – a következő ciklusban (a határidő után) indulhat újra."
+            if a.felulirva:
+                i["miert"] += " Kézzel közbenyúltak: a határidőig nem kapcsol."
+            await self._vegrehajt(sid, i, terv, most, dt_s, bool(arak))
+            i["allapot"] = a.adat()
+            i["vezerles"] = self.vezerles.get(sid, False)
             if i["tipus"] == "akku":
                 d = self.eszkozok()[sid].data
                 i["akku_mod"], i["akku_miert"] = akku_mod(arak, most, i["soc"], float(d.get(CONF_MIN_SOC) or 0),
                                                           terv, tobblet_kw)
             ki[sid] = i
+        self._ment()
         return {"most": most, "forras": forras, "korlat_kw": korlat, "haz_kw": haz_kw, "tobblet_kw": tobblet_kw,
                 "tobblet_ar": tobblet_ar, "eszkozok": ki, "van_ar": bool(arak)}
+
+    def _kapcsolo(self, sid: str) -> tuple[str | None, bool | None, Any]:
+        eid = self.eszkozok()[sid].data.get(CONF_KAPCSOLO)
+        st = self.hass.states.get(eid) if eid else None
+        if st is None or st.state in ("unavailable", "unknown"):
+            return eid, None, st
+        dom = eid.split(".")[0]
+        if dom in ("switch", "input_boolean"):
+            return eid, st.state == "on", st
+        if dom in ("number", "input_number"):
+            try:
+                return eid, float(st.state) > float(st.attributes.get("min", 0)), st
+            except (TypeError, ValueError):
+                return eid, None, st
+        return eid, None, st  # nyomógomb: nincs állapota
+
+    async def _vegrehajt(self, sid: str, i: dict[str, Any], terv: Terv, most: datetime, dt_s: float, van_ar: bool) -> None:
+        """0.2: valódi kapcsolás – csak bekapcsolt Vezérlésnél és beállított kapcsolónál."""
+        a = self.allapot[sid]
+        d = self.eszkozok()[sid].data
+        eid, be, st = self._kapcsolo(sid)
+        if not self.vezerles.get(sid) or not eid:
+            if a.sajat and not self.vezerles.get(sid):
+                a.sajat = False  # a vezérlést kikapcsolták: ami megy, megy tovább, de már nem az övé
+            return
+        if st is None or st.state == "unavailable":
+            return  # az eszköz nem elérhető: nem nyúl hozzá
+        kw_most = terv.kw_negyed[0] if terv.most and terv.kw_negyed else float(d.get(CONF_KW) or 0)
+        parancs = lepes(a, most, terv_most=terv.most, kw_most=kw_most if a.sajat else 0.0,
+                        darabolhato=bool(d.get(CONF_DARABOLHATO, i["tipus"] != "fogyaszto")),
+                        negyedek=len(terv.negyedek), bekapcsolva=be, dt_s=dt_s, van_ar=van_ar)
+        dom = eid.split(".")[0]
+        try:
+            if dom in ("number", "input_number"):
+                fazis = int(self.beall.get(CONF_FAZIS) or 1)
+                lo, hi = st.attributes.get("min"), st.attributes.get("max")
+                if parancs == "ki":
+                    await self.hass.services.async_call(dom, "set_value", {"entity_id": eid, "value": lo or 0}, blocking=True)
+                elif parancs == "be" or (a.sajat and terv.most):
+                    cel = aram_a(kw_most, fazis, lo, hi)
+                    if parancs == "be" or abs(float(st.state) - cel) >= 1:
+                        await self.hass.services.async_call(dom, "set_value", {"entity_id": eid, "value": cel}, blocking=True)
+            elif parancs and dom in ("switch", "input_boolean"):
+                await self.hass.services.async_call(dom, "turn_on" if parancs == "be" else "turn_off", {"entity_id": eid},
+                                                    blocking=True)
+            elif parancs == "be" and dom in ("button", "input_button"):
+                await self.hass.services.async_call(dom, "press", {"entity_id": eid}, blocking=True)
+            if parancs:
+                _LOGGER.info("%s: %s (%s)", i["nev"], parancs, eid)
+        except Exception:  # noqa: BLE001 – egy eszköz hibája nem állítja meg a többit
+            _LOGGER.warning("%s: a kapcsolás nem sikerült (%s)", i["nev"], eid, exc_info=True)
 
     def valasz(self) -> dict[str, Any]:
         """A `terv` szolgáltatás válasza: a teljes terv, negyedórákkal."""
@@ -143,5 +234,5 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "negyedek": [x.strftime("%m-%d %H:%M") for x in t.negyedek], "kw_negyed": t.kw_negyed, "miert": i["miert"],
                 **({"akku_mod": i["akku_mod"], "akku_miert": i["akku_miert"]} if "akku_mod" in i else {}),
             }
-        return {"arnyekuzem": True, "korlat_kw": d.get("korlat_kw"), "haz_kw": d.get("haz_kw"),
+        return {"vezerles": {i["nev"]: i.get("vezerles", False) for i in (d.get("eszkozok") or {}).values()}, "korlat_kw": d.get("korlat_kw"), "haz_kw": d.get("haz_kw"),
                 "tobblet_kw": d.get("tobblet_kw"), "arforras": d.get("forras"), "eszkozok": eszk}

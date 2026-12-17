@@ -1,6 +1,6 @@
 """Energia-ütemező – autótöltő, házi akku és átidőzíthető fogyasztók terve a Rezsikövető árgörbéjéből.
 
-0.1: árnyéküzem – tervez, megmutatja, mit tenne és miért, de semmit nem kapcsol."""
+0.1: árnyéküzem. 0.2: eszközönként bekapcsolható valódi kapcsolás (Vezérlés), alapból ki."""
 
 from __future__ import annotations
 
@@ -31,6 +31,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: UtemezoEntry) -> bool:
     koord = UtemezoKoordinator(hass, entry)
+    await koord.betolt()
     await koord.async_config_entry_first_refresh()
     koord.figyel()
     entry.runtime_data = koord

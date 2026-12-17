@@ -129,6 +129,6 @@ class EszkozFlow(ConfigSubentryFlow):
         mezok[_opc(CONF_KWH, r)] = _szam(0.1, 200, 0.1, "kWh")
         mezok[vol.Optional(CONF_HATARIDO, default=r.get(CONF_HATARIDO, "07:00:00"))] = TimeSelector()
         mezok[vol.Optional(CONF_DARABOLHATO, default=r.get(CONF_DARABOLHATO, t != "fogyaszto"))] = BooleanSelector()
-        mezok[_opc(CONF_KAPCSOLO, r)] = EntitySelector(EntitySelectorConfig(domain=["switch", "number", "select", "button"]))
+        mezok[_opc(CONF_KAPCSOLO, r)] = EntitySelector(EntitySelectorConfig(domain=["switch", "input_boolean", "number", "input_number", "button", "input_button"]))
         return self.async_show_form(step_id="reszletek", data_schema=vol.Schema(mezok), errors=hibak,
                                     description_placeholders={"nev": self._nev})

@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Energia-ütemező",
-        "description": "Az ütemező a Rezsikövető árgörbéjéből tervezi meg az autótöltést, a házi akkut és az átidőzíthető fogyasztókat. A 0.1 árnyéküzemben fut: megmutatja, mit tenne és miért, de semmit nem kapcsol.",
+        "description": "Az ütemező a Rezsikövető árgörbéjéből tervezi meg az autótöltést, a házi akkut és az átidőzíthető fogyasztókat. Alapból árnyéküzemben fut: megmutatja, mit tenne és miért. Valódi kapcsolás eszközönként, a Vezérlés kapcsolóval.",
         "data": {
           "nev": "Név",
           "argorbe": "Árgörbe (Rezsikövető)",
@@ -55,7 +55,7 @@
         },
         "reszletek": {
           "title": "{nev}",
-          "description": "Autónál és akkunál a töltöttség-szenzorból számol; ha nincs, a fix igényből. A kapcsoló a 0.1-ben csak fel van jegyezve, nem kapcsol.",
+          "description": "Autónál és akkunál a töltöttség-szenzorból számol; ha nincs, a fix igényből. A kapcsolót csak akkor kapcsolja, ha az eszköz Vezérlés kapcsolóját bekapcsolod (alapból ki: árnyéküzem). Kapcsoló, input_boolean, töltőáram (number, A) vagy nyomógomb lehet.",
           "data": {
             "nev": "Név",
             "teljesitmeny_kw": "Teljesítmény",
@@ -66,7 +66,7 @@
             "igeny_kwh": "Fix igény (egy futás vagy töltés)",
             "hatarido": "Határidő (naponta)",
             "darabolhato": "Megszakítható (darabokban is mehet)",
-            "kapcsolo": "Kapcsoló (később, valódi üzemhez)"
+            "kapcsolo": "Kapcsoló (a Vezérléshez)"
           },
           "data_description": {
             "teljesitmeny_kw": "Amennyit menet közben a hálózatból vesz.",
@@ -129,6 +129,9 @@
     "switch": {
       "azonnal": {
         "name": "Azonnal"
+      },
+      "vezerles": {
+        "name": "Vezérlés"
       }
     }
   },

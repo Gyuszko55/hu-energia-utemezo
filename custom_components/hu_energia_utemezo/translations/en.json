@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Energy scheduler",
-        "description": "Plans EV charging, home battery and shiftable loads from the Rezsikövető price curve. Version 0.1 runs in shadow mode: it shows what it would do and why, but switches nothing.",
+        "description": "Plans EV charging, home battery and shiftable loads from the Rezsikövető price curve. By default it runs in shadow mode: it shows what it would do and why. Real switching per device, with the Control switch.",
         "data": {
           "nev": "Name",
           "argorbe": "Price curve (Rezsikövető)",
@@ -55,7 +55,7 @@
         },
         "reszletek": {
           "title": "{nev}",
-          "description": "For EVs and batteries the demand comes from the state of charge; otherwise from the fixed demand. The switch is only recorded in 0.1.",
+          "description": "For EVs and batteries the demand comes from the state of charge; otherwise from the fixed demand. The switch is only used when the device's Control switch is on (off by default: shadow mode). A switch, input_boolean, charging current (number, A) or button.",
           "data": {
             "nev": "Name",
             "teljesitmeny_kw": "Power",
@@ -66,7 +66,7 @@
             "igeny_kwh": "Fixed demand (one run or charge)",
             "hatarido": "Daily deadline",
             "darabolhato": "Interruptible",
-            "kapcsolo": "Switch (later, for real control)"
+            "kapcsolo": "Switch (for Control)"
           },
           "data_description": {
             "teljesitmeny_kw": "Power drawn from the grid while running.",
@@ -129,6 +129,9 @@
     "switch": {
       "azonnal": {
         "name": "Now"
+      },
+      "vezerles": {
+        "name": "Control"
       }
     }
   },
