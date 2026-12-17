@@ -1,0 +1,45 @@
+# Every published release gets hu_energia_utemezo.zip (the integration files at the zip root), which HACS downloads.
+name: Release zip
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to (re)build the zip for"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+          persist-credentials: false
+      - name: Check the versions match the tag
+        # the tag, the manifest and the changelog's first entry are one version
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          want="${TAG#v}"
+          manifest=$(python3 -c "import json;print(json.load(open('custom_components/hu_energia_utemezo/manifest.json'))['version'])")
+          log=$(grep -m1 -oE '^## [0-9][^ ]*' CHANGELOG.md | cut -c4-)
+          echo "tag=$want manifest=$manifest changelog=$log"
+          test "$want" = "$manifest" && test "$want" = "$log"
+      - name: Build hu_energia_utemezo.zip
+        run: |
+          cd custom_components/hu_energia_utemezo
+          find . -name "__pycache__" -prune -o -type f -print | sort | zip -q -X "$GITHUB_WORKSPACE/hu_energia_utemezo.zip" -@
+          unzip -l "$GITHUB_WORKSPACE/hu_energia_utemezo.zip" | tail -1
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # the tag through the environment, never pasted into the shell script
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          REPO: ${{ github.repository }}
+        run: gh release upload "$TAG" hu_energia_utemezo.zip --clobber --repo "$REPO"

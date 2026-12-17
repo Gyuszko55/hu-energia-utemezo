@@ -1,5 +1,9 @@
 # Energia-ütemező (Home Assistant)
 
+[![Validate](https://github.com/Gyuszko55/hu-energia-utemezo/actions/workflows/validate.yml/badge.svg)](https://github.com/Gyuszko55/hu-energia-utemezo/actions/workflows/validate.yml) [![HACS: egyedi tároló](https://img.shields.io/badge/HACS-egyedi%20t%C3%A1rol%C3%B3-41BDF5)](https://hacs.xyz/docs/faq/custom_repositories/)
+
+*English: [README.en.md](README.en.md)*
+
 Megtervezi, mikor töltsön az elektromos autó, mikor töltsön vagy merítsen a házi akku, és mikor induljon egy átidőzíthető fogyasztó (mosogatógép, szárító, bojler). Az árat a [Rezsikövető](https://github.com/Gyuszko55/ha-energia-elszamolas-hu) Árgörbe szenzorából veszi, a napelem-többletet a Rezsikövető Napelem-többlet szenzorából.
 
 **Alapból árnyéküzemben fut:** tervez, megmutatja, mit tenne és miért, de **semmit nem kapcsol**. Eszközönként a **Vezérlés** kapcsolóval kapcsolható be a valódi kapcsolás (0.2): kapcsoló, input_boolean, töltőáram (A) vagy nyomógomb. Csak azt kapcsolja ki, amit ő kapcsolt be; kézi közbenyúlás után a határidőig nem nyúl az eszközhöz.
@@ -31,3 +35,36 @@ Szolgáltatás: `hu_energia_utemezo.terv` (csak válasz) – minden eszköz terv
 ## Feltétel
 
 Rezsikövető 2.6.0+ (Árgörbe), napelemhez 2.7.0+ (Napelem-többlet).
+
+## Telepítés
+
+1. **HACS** → jobb felső menü → *Egyedi tárolók* → tároló: `https://github.com/Gyuszko55/hu-energia-utemezo`, típus: *Integráció* → *Hozzáadás*.
+2. Keresd meg az **Energia-ütemező**-t, *Letöltés*, majd indítsd újra a Home Assistantot.
+3. *Beállítások → Eszközök és szolgáltatások → Integráció hozzáadása → Energia-ütemező*.
+
+Kézzel: a `custom_components/hu_energia_utemezo` mappát másold a Home Assistant `config/custom_components` mappájába, majd újraindítás.
+
+## Beállítás
+
+**Ütemező** (egy háztartásra egy):
+
+| Mező | Mit adj meg |
+|---|---|
+| Árgörbe | a Rezsikövető villanyfiókjának *Árgörbe* szenzora |
+| Napelem-többlet | (nem kötelező) a Rezsikövető *Napelem-többlet* szenzora |
+| Ház teljesítménye | (nem kötelező) a fő mérő pillanatnyi teljesítménye (W vagy kW) |
+| Fázisok, amper | a főkapcsoló / kismegszakító – ebből lesz a korlát |
+| Alapterhelés | amit a ház a jövőbeli negyedórákban átlagosan fogyaszt (kW) |
+
+**Eszközök** (alfiók, *Eszköz hozzáadása*): név, típus (autótöltő / házi akku / átidőzíthető fogyasztó), teljesítmény, igény (kWh vagy töltöttség-szenzor + cél), határidő, megszakítható-e, és a kapcsoló, amit majd vezérel.
+
+## Biztonság
+
+- Új eszköznél a **Vezérlés ki** – addig csak javasol. Előbb nézd meg néhány napig, mit tenne (*Miért?*, *Következő indulás*).
+- Csak olyan gépet kapcsoltass, amely áramkimaradás után magától folytatja / elindul (pl. késleltetett indításra állított mosogatógép).
+- Életvédelmi vagy fagyvédelmi eszközt (hűtő, fagyasztó, keringető szivattyú) ne bízz rá.
+- Ha kézzel kikapcsolod, a határidőig nem kapcsolja vissza.
+
+## Licenc
+
+MIT – lásd [LICENSE](LICENSE).

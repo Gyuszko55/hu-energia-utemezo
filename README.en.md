@@ -1,0 +1,29 @@
+# Energy scheduler (Home Assistant) – `hu_energia_utemezo`
+
+*Magyarul: [README.md](README.md)*
+
+Plans when an EV should charge, when a home battery should charge or discharge, and when a shiftable appliance (dishwasher, dryer, water heater) should run. Prices come from the price-curve sensor of [Rezsikövető](https://github.com/Gyuszko55/ha-energia-elszamolas-hu) (Hungarian utility tracker), solar surplus from its surplus sensor. The UI is in Hungarian and English.
+
+**Runs in shadow mode by default:** it plans and explains, but **switches nothing**. Real switching is enabled per device with the **Control** switch: switch / input_boolean, charging current (number / input_number, A) or button. It only turns off what it turned on itself; after a manual intervention it leaves the device alone until the deadline.
+
+## Features
+
+- **Cheapest quarter-hours before the deadline** (time-of-use or 15-minute dynamic prices).
+- **Main-breaker limit** (phases × amps × 230 V): now with the measured house load, later with the configured base load. The EV charger is throttled (min 6 A); non-modulating loads wait.
+- **Solar surplus**, counted at the feed-in price, allocated once per quarter-hour.
+- **Now** override per device; **Why?** sensor with a plain-language explanation.
+- Service `hu_energia_utemezo.terv` (response only): every device's plan by quarter-hour.
+
+Order every minute: protection limit → user constraint (Now, deadline) → solar surplus → cheapest quarters → wait.
+
+## Installation
+
+HACS → *Custom repositories* → `https://github.com/Gyuszko55/hu-energia-utemezo`, type *Integration* → download → restart → *Settings → Devices & services → Add integration → Energia-ütemező*.
+
+## Safety
+
+New devices start with **Control off**. Only automate appliances that resume / start on their own after power returns. Do not put life-safety or frost-protection loads (fridge, freezer, circulation pump) under its control.
+
+## License
+
+MIT
