@@ -55,7 +55,7 @@
         },
         "reszletek": {
           "title": "{nev}",
-          "description": "Autónál és akkunál a töltöttség-szenzorból számol; ha nincs, a fix igényből. A kapcsolót csak akkor kapcsolja, ha az eszköz Vezérlés kapcsolóját bekapcsolod (alapból ki: árnyéküzem). Kapcsoló, input_boolean, töltőáram (number, A) vagy nyomógomb lehet.",
+          "description": "Autónál és akkunál a töltöttség-szenzorból számol; ha nincs, a fix igényből. A kapcsolót csak akkor kapcsolja, ha az eszköz Vezérlés kapcsolóját bekapcsolod (alapból ki: árnyéküzem). Kapcsoló, input_boolean, töltőáram (number, A) vagy nyomógomb lehet. Bojlernél a víz hőmérsékletéből, térfogatából és a célhőfokból számol.",
           "data": {
             "nev": "Név",
             "teljesitmeny_kw": "Teljesítmény",
@@ -66,17 +66,27 @@
             "igeny_kwh": "Fix igény (egy futás vagy töltés)",
             "hatarido": "Határidő (naponta)",
             "darabolhato": "Megszakítható (darabokban is mehet)",
-            "kapcsolo": "Kapcsoló (a Vezérléshez)"
+            "kapcsolo": "Kapcsoló (a Vezérléshez)",
+            "homero": "Víz hőmérséklete",
+            "liter": "Tartály térfogata",
+            "cel_c": "Célhőmérséklet",
+            "hiszterezis": "Hiszterézis",
+            "legionella": "Heti legionella-ciklus",
+            "legionella_c": "Legionella-hőfok",
+            "cop": "COP (hatásfok-szorzó)"
           },
           "data_description": {
             "teljesitmeny_kw": "Amennyit menet közben a hálózatból vesz.",
             "hatarido": "Eddig legyen kész (pl. indulás 7:00).",
-            "darabolhato": "Töltő, akku: igen; mosógép, mosogatógép: nem."
+            "darabolhato": "Töltő, akku: igen; mosógép, mosogatógép: nem.",
+            "hiszterezis": "Ennyivel a cél alatt kezd újra fűteni.",
+            "legionella": "Hetente egyszer a legionella-hőfokra fűt, ha az elmúlt 7 napban nem érte el.",
+            "cop": "Villanybojler: 1; melegvizes hőszivattyú: 2,5–4."
           }
         }
       },
       "error": {
-        "nincs_igeny": "Adj meg töltöttség-szenzort (kapacitással és céllal) vagy fix igényt."
+        "nincs_igeny": "Adj meg töltöttség-szenzort (kapacitással és céllal), bojlernél hőmérőt (térfogattal és célhőfokkal), vagy fix igényt."
       },
       "abort": {
         "reconfigure_successful": "Elmentve."
@@ -88,7 +98,8 @@
       "options": {
         "auto": "Autótöltő",
         "akku": "Házi akku",
-        "fogyaszto": "Átidőzíthető fogyasztó"
+        "fogyaszto": "Átidőzíthető fogyasztó",
+        "bojler": "Bojler (melegvíz)"
       }
     },
     "fazis": {

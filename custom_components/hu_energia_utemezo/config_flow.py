@@ -17,6 +17,7 @@ from homeassistant.helpers.selector import (
 from .const import (
     CONF_ALAP_KW, CONF_AMPER, CONF_ARGORBE, CONF_CEL_SOC, CONF_DARABOLHATO, CONF_FAZIS, CONF_HATARIDO, CONF_HAZ,
     CONF_KAPACITAS, CONF_KAPCSOLO, CONF_KW, CONF_KWH, CONF_MIN_SOC, CONF_SOC, CONF_TIPUS, CONF_TOBBLET, DOMAIN, ESZKOZ,
+    CONF_HOMERO, CONF_LITER, CONF_CEL_C, CONF_HISZT, CONF_LEGIO, CONF_LEGIO_C, CONF_COP,
     TIPUSOK,
 )
 
@@ -107,7 +108,8 @@ class EszkozFlow(ConfigSubentryFlow):
         if user_input is not None:
             adat = {CONF_TIPUS: self._tipus} | _tisztit(user_input)
             nev = adat.pop("nev", self._nev)
-            soc_ok = all(adat.get(k) for k in (CONF_SOC, CONF_KAPACITAS, CONF_CEL_SOC))
+            soc_ok = all(adat.get(k) for k in ((CONF_HOMERO, CONF_LITER, CONF_CEL_C) if self._tipus == "bojler"
+                                               else (CONF_SOC, CONF_KAPACITAS, CONF_CEL_SOC)))
             if not soc_ok and not adat.get(CONF_KWH):
                 hibak["base"] = "nincs_igeny"
             else:
@@ -124,10 +126,18 @@ class EszkozFlow(ConfigSubentryFlow):
             mezok[_opc(CONF_SOC, r)] = EntitySelector(EntitySelectorConfig(domain=["sensor", "input_number", "number"]))
             mezok[vol.Optional(CONF_KAPACITAS, default=r.get(CONF_KAPACITAS, 60 if t == "auto" else 10))] = _szam(1, 200, 0.5, "kWh")
             mezok[vol.Optional(CONF_CEL_SOC, default=r.get(CONF_CEL_SOC, 80 if t == "auto" else 100))] = _szam(10, 100, 5, "%")
+        if t == "bojler":
+            mezok[_opc(CONF_HOMERO, r)] = EntitySelector(EntitySelectorConfig(domain=["sensor", "input_number", "number"]))
+            mezok[vol.Optional(CONF_LITER, default=r.get(CONF_LITER, 80))] = _szam(10, 1000, 5, "l")
+            mezok[vol.Optional(CONF_CEL_C, default=r.get(CONF_CEL_C, 55))] = _szam(30, 75, 1, "°C")
+            mezok[vol.Optional(CONF_HISZT, default=r.get(CONF_HISZT, 5))] = _szam(1, 20, 1, "°C")
+            mezok[vol.Optional(CONF_LEGIO, default=r.get(CONF_LEGIO, True))] = BooleanSelector()
+            mezok[vol.Optional(CONF_LEGIO_C, default=r.get(CONF_LEGIO_C, 65))] = _szam(55, 75, 1, "°C")
+            mezok[vol.Optional(CONF_COP, default=r.get(CONF_COP, 1.0))] = _szam(1, 6, 0.1)
         if t == "akku":
             mezok[vol.Optional(CONF_MIN_SOC, default=r.get(CONF_MIN_SOC, 10))] = _szam(0, 90, 5, "%")
         mezok[_opc(CONF_KWH, r)] = _szam(0.1, 200, 0.1, "kWh")
-        mezok[vol.Optional(CONF_HATARIDO, default=r.get(CONF_HATARIDO, "07:00:00"))] = TimeSelector()
+        mezok[vol.Optional(CONF_HATARIDO, default=r.get(CONF_HATARIDO, "17:00:00" if t == "bojler" else "07:00:00"))] = TimeSelector()
         mezok[vol.Optional(CONF_DARABOLHATO, default=r.get(CONF_DARABOLHATO, t != "fogyaszto"))] = BooleanSelector()
         mezok[_opc(CONF_KAPCSOLO, r)] = EntitySelector(EntitySelectorConfig(domain=["switch", "input_boolean", "number", "input_number", "button", "input_button"]))
         return self.async_show_form(step_id="reszletek", data_schema=vol.Schema(mezok), errors=hibak,

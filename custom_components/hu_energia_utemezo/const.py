@@ -22,6 +22,14 @@ CONF_MIN_SOC = "min_soc"
 CONF_HATARIDO = "hatarido"  # napi időpont, HH:MM:SS
 CONF_DARABOLHATO = "darabolhato"
 CONF_KAPCSOLO = "kapcsolo"  # 0.1-ben nem kapcsol (árnyéküzem) – csak feljegyzi
+# 0.3: bojler (villanybojler vagy HMV-hőszivattyú)
+CONF_HOMERO = "homero"  # a víz hőmérséklete (°C)
+CONF_LITER = "liter"  # tartály térfogata
+CONF_CEL_C = "cel_c"  # célhőmérséklet
+CONF_HISZT = "hiszterezis"  # ennyivel a cél alatt kezd fűteni
+CONF_LEGIO = "legionella"  # heti legionella-ciklus
+CONF_LEGIO_C = "legionella_c"
+CONF_COP = "cop"  # villanybojler: 1; HMV-hőszivattyú: 2,5–4
 
-TIPUSOK = ("auto", "akku", "fogyaszto")
-HATASFOK = {"auto": 0.9, "akku": 0.95, "fogyaszto": 1.0}  # töltési veszteség: a hálózatból vett / a tárolt
+TIPUSOK = ("auto", "akku", "fogyaszto", "bojler")
+HATASFOK = {"auto": 0.9, "akku": 0.95, "fogyaszto": 1.0, "bojler": 0.95}  # töltési veszteség: a hálózatból vett / a tárolt

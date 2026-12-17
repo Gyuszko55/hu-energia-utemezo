@@ -17,9 +17,12 @@ from homeassistant.util import dt as dt_util
 from .const import (
     CONF_ALAP_KW, CONF_AMPER, CONF_ARGORBE, CONF_CEL_SOC, CONF_DARABOLHATO, CONF_FAZIS, CONF_HATARIDO, CONF_HAZ,
     CONF_KAPACITAS, CONF_KAPCSOLO, CONF_KW, CONF_KWH, CONF_MIN_SOC, CONF_SOC, CONF_TIPUS, CONF_TOBBLET, DOMAIN, ESZKOZ, FRISSITES_MP,
-    HATASFOK,
+    HATASFOK, CONF_HOMERO, CONF_LITER, CONF_CEL_C, CONF_HISZT, CONF_LEGIO, CONF_LEGIO_C, CONF_COP,
 )
-from .motor.terv import NEGYED, Ar, Eszkoz, Terv, akku_mod, igeny_kwh, indoklas, kovetkezo_hatarido, negyed_kezdete, tervez
+from .motor.terv import (
+    NEGYED, Ar, Eszkoz, Terv, akku_mod, bojler_cel, bojler_igeny_kwh, igeny_kwh, indoklas, kovetkezo_hatarido, negyed_kezdete,
+    tervez,
+)
 from .motor.vegrehajt import Allapot, aram_a, lepes, uj_ciklus
 
 _LOGGER = logging.getLogger(__name__)
@@ -129,9 +132,25 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                               fix_kwh=d.get(CONF_KWH), hatasfok=HATASFOK.get(tipus, 1.0))
             a = self.allapot.setdefault(sid, Allapot())
             uj_ciklus(a, hat)
-            if igeny is not None and soc is None:
+            meres = soc
+            bojler: dict[str, Any] = {}
+            if tipus == "bojler":
+                soc = None
+                meres = _szam(self.hass, d.get(CONF_HOMERO))
+                legio_c = float(d.get(CONF_LEGIO_C) or 65)
+                if meres is not None and meres >= legio_c - 1:
+                    a.legionella = most  # elérte a legionella-hőfokot (akár magától, akár ciklusban)
+                cel, legio = bojler_cel(most, cel_c=float(d.get(CONF_CEL_C) or 55), legionella=bool(d.get(CONF_LEGIO, True)),
+                                        legionella_c=legio_c, utolso_legionella=a.legionella)
+                bojler = {"homerseklet": meres, "cel_c": cel, "legionella_ciklus": legio,
+                          "legionella_utoljara": a.legionella.isoformat() if a.legionella else None}
+                if meres is not None and d.get(CONF_LITER):
+                    igeny = bojler_igeny_kwh(homerseklet=meres, cel_c=cel, liter=float(d[CONF_LITER]),
+                                             hiszterezis=float(d.get(CONF_HISZT) or 5), fut=a.sajat,
+                                             cop=float(d.get(CONF_COP) or 1), hatasfok=HATASFOK["bojler"])
+            if igeny is not None and meres is None:
                 igeny = 0.0 if a.kesz else round(max(igeny - a.kesz_kwh, 0.0), 3)  # fix igény: a leadott levonva
-            info[sid] = {"nev": sub.title, "tipus": tipus, "soc": soc, "hatarido": hat, "igeny_kwh": igeny}
+            info[sid] = {"nev": sub.title, "tipus": tipus, "soc": soc, "hatarido": hat, "igeny_kwh": igeny, **bojler}
             if igeny is None or a.fut_ig is not None:
                 continue
             eszk.append(Eszkoz(sid, sub.title, tipus, float(d.get(CONF_KW) or 0), igeny, hatarido=hat,
@@ -151,9 +170,15 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if terv is None:
                 terv = Terv(sid, ok="nincs_soc")
             i["terv"] = terv
-            i["miert"] = (f"{i['nev']}: nincs töltöttség-adat és fix igény – nem tervez." if terv.ok == "nincs_soc"
+            i["miert"] = (f"{i['nev']}: nincs {'hőmérő' if i['tipus'] == 'bojler' else 'töltöttség-adat'} és fix igény – nem tervez."
+                          if terv.ok == "nincs_soc"
                           else f"{i['nev']}: fut {a.fut_ig.strftime('%H:%M')}-ig (egyben, nem szakítja meg)." if terv.ok == "fut"
                           else indoklas(terv, i["nev"], i["hatarido"]))
+            if i["tipus"] == "bojler" and i.get("homerseklet") is not None:
+                if terv.ok == "nincs_igeny":
+                    i["miert"] = f"{i['nev']}: a víz {i['homerseklet']:.0f} °C – most nem kell fűteni (cél {i['cel_c']:.0f} °C)."
+                if i.get("legionella_ciklus"):
+                    i["miert"] += f" Heti legionella-ciklus: {i['cel_c']:.0f} °C-ra fűt."
             if a.kesz and terv.ok == "nincs_igeny":
                 i["miert"] = f"{i['nev']}: lefutott – a következő ciklusban (a határidő után) indulhat újra."
             if a.felulirva:
@@ -229,6 +254,7 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
             t: Terv = i["terv"]
             eszk[i["nev"]] = {k: v for k, v in asdict(t).items() if k not in ("azon", "negyedek", "kw_negyed")} | {
                 "tipus": i["tipus"], "igeny_kwh": i["igeny_kwh"], "soc": i["soc"],
+                **{k: i[k] for k in ("homerseklet", "cel_c", "legionella_ciklus", "legionella_utoljara") if k in i},
                 "hatarido": i["hatarido"].isoformat() if i["hatarido"] else None,
                 "kezdes": t.kezdes.isoformat() if t.kezdes else None, "vege": t.vege.isoformat() if t.vege else None,
                 "negyedek": [x.strftime("%m-%d %H:%M") for x in t.negyedek], "kw_negyed": t.kw_negyed, "miert": i["miert"],

@@ -4,7 +4,7 @@
 
 *English: [README.en.md](README.en.md)*
 
-Megtervezi, mikor töltsön az elektromos autó, mikor töltsön vagy merítsen a házi akku, és mikor induljon egy átidőzíthető fogyasztó (mosogatógép, szárító, bojler). Az árat a [Rezsikövető](https://github.com/Gyuszko55/ha-energia-elszamolas-hu) Árgörbe szenzorából veszi, a napelem-többletet a Rezsikövető Napelem-többlet szenzorából.
+Megtervezi, mikor töltsön az elektromos autó, mikor töltsön vagy merítsen a házi akku, mikor fűtsön a bojler, és mikor induljon egy átidőzíthető fogyasztó (mosogatógép, szárító). Az árat a [Rezsikövető](https://github.com/Gyuszko55/ha-energia-elszamolas-hu) Árgörbe szenzorából veszi, a napelem-többletet a Rezsikövető Napelem-többlet szenzorából.
 
 **Alapból árnyéküzemben fut:** tervez, megmutatja, mit tenne és miért, de **semmit nem kapcsol**. Eszközönként a **Vezérlés** kapcsolóval kapcsolható be a valódi kapcsolás (0.2): kapcsoló, input_boolean, töltőáram (A) vagy nyomógomb. Csak azt kapcsolja ki, amit ő kapcsolt be; kézi közbenyúlás után a határidőig nem nyúl az eszközhöz.
 
@@ -25,6 +25,7 @@ Sorrend minden percben: védelmi korlát → felhasználói kényszer (Azonnal, 
 | Autótöltő | (cél − SoC) × kapacitás ÷ 0,9, vagy fix kWh | darabolható, szabályozható áram |
 | Házi akku | (cél − SoC) × kapacitás ÷ 0,95, vagy fix kWh | üzemmód: töltés / önfogyasztás / tartás |
 | Átidőzíthető fogyasztó | fix kWh (egy futás) | alapból egyben fut |
+| Bojler (0.3) | (cél − víz hőfoka) × liter × 1,163 Wh ÷ COP ÷ 0,95 | hiszterézis, heti legionella-ciklus, megszakítható |
 
 ## Entitások eszközönként
 
@@ -62,6 +63,7 @@ Kézzel: a `custom_components/hu_energia_utemezo` mappát másold a Home Assista
 
 - Új eszköznél a **Vezérlés ki** – addig csak javasol. Előbb nézd meg néhány napig, mit tenne (*Miért?*, *Következő indulás*).
 - Csak olyan gépet kapcsoltass, amely áramkimaradás után magától folytatja / elindul (pl. késleltetett indításra állított mosogatógép).
+- Bojlernél a bojler saját termosztátja legyen legalább a legionella-hőfokon (alap 65 °C), különben a ciklus nem éri el, és hetente újrapróbálja.
 - Életvédelmi vagy fagyvédelmi eszközt (hűtő, fagyasztó, keringető szivattyú) ne bízz rá.
 - Ha kézzel kikapcsolod, a határidőig nem kapcsolja vissza.
 

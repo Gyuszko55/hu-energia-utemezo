@@ -63,7 +63,8 @@ class TervezettKoltseg(EszkozEntitas, SensorEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         t, i = self.i["terv"], self.i
         meg = round(t.most_koltseg_ft - t.koltseg_ft, 1) if t.most_koltseg_ft is not None and t.negyedek else None
-        return {"igeny_kwh": i["igeny_kwh"], "soc": i["soc"], "atlag_ar": t.atlag_ar, "most_inditva_ft": t.most_koltseg_ft,
+        return {"igeny_kwh": i["igeny_kwh"], "soc": i["soc"],
+                **{k: i[k] for k in ("homerseklet", "cel_c", "legionella_ciklus") if k in i}, "atlag_ar": t.atlag_ar, "most_inditva_ft": t.most_koltseg_ft,
                 "megtakaritas_ft": meg, "hiany_kwh": t.hiany_kwh,
                 "negyedek": [x.strftime("%H:%M") for x in t.negyedek]}
 

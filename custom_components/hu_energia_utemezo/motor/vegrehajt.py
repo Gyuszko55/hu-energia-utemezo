@@ -24,18 +24,20 @@ class Allapot:
     fut_ig: datetime | None = None  # nem megszakítható futás vége
     kesz: bool = False  # nem megszakítható: lefutott ebben a ciklusban
     felulirva: bool = False  # kézzel közbenyúltak: a ciklus végéig nem nyúl hozzá
+    legionella: datetime | None = None  # 0.3, bojler: mikor érte el utoljára a legionella-hőfokot
 
     def adat(self) -> dict:
         return {"sajat": self.sajat, "ciklus": self.ciklus.isoformat() if self.ciklus else None,
                 "kesz_kwh": round(self.kesz_kwh, 3), "fut_ig": self.fut_ig.isoformat() if self.fut_ig else None,
-                "kesz": self.kesz, "felulirva": self.felulirva}
+                "kesz": self.kesz, "felulirva": self.felulirva,
+                "legionella": self.legionella.isoformat() if self.legionella else None}
 
     @classmethod
     def betolt(cls, d: dict | None) -> Allapot:
         d = d or {}
         ido = lambda k: datetime.fromisoformat(d[k]) if d.get(k) else None  # noqa: E731
         return cls(bool(d.get("sajat")), ido("ciklus"), float(d.get("kesz_kwh") or 0), ido("fut_ig"),
-                   bool(d.get("kesz")), bool(d.get("felulirva")))
+                   bool(d.get("kesz")), bool(d.get("felulirva")), ido("legionella"))
 
 
 def uj_ciklus(a: Allapot, hatarido: datetime | None) -> None:

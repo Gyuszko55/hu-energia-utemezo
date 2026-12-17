@@ -1,5 +1,14 @@
 # Változásnapló
 
+## 0.3.0 – 2026-12-17
+
+Melegvíz: új eszköztípus, a **bojler** (villanybojler vagy melegvizes hőszivattyú).
+
+- Az igényt a víz hőmérsékletéből, a tartály térfogatából és a célhőfokból számolja (1 liter × 1 °C = 1,163 Wh, COP-pal osztva); hiszterézis: csak a cél − hiszterézis alatt kezd fűteni, de ha már fűt, a célig megy.
+- **Heti legionella-ciklus** (bekapcsolható, alapból be): ha az elmúlt 7 napban a víz nem érte el a legionella-hőfokot (alap 65 °C), a következő ciklusban arra fűt. Az utolsó elérés ideje újraindítás után is megmarad.
+- A fűtés a határidő előtti legolcsóbb negyedórákban vagy napelem-többletből megy, a kismegszakító-korláton belül; megszakítható.
+- A Miért? szenzor a víz hőfokát és a legionella-ciklust is kiírja; a terv szolgáltatás és a Tervezett költség attribútumai: `homerseklet`, `cel_c`, `legionella_ciklus`.
+
 ## 0.2.0 – 2026-12-17
 
 Valódi kapcsolás, eszközönként bekapcsolható – alapból továbbra is árnyéküzem.

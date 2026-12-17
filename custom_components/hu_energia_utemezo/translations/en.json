@@ -55,7 +55,7 @@
         },
         "reszletek": {
           "title": "{nev}",
-          "description": "For EVs and batteries the demand comes from the state of charge; otherwise from the fixed demand. The switch is only used when the device's Control switch is on (off by default: shadow mode). A switch, input_boolean, charging current (number, A) or button.",
+          "description": "For EVs and batteries the demand comes from the state of charge; otherwise from the fixed demand. The switch is only used when the device's Control switch is on (off by default: shadow mode). A switch, input_boolean, charging current (number, A) or button. For a water heater it uses the water temperature, tank volume and target.",
           "data": {
             "nev": "Name",
             "teljesitmeny_kw": "Power",
@@ -66,17 +66,27 @@
             "igeny_kwh": "Fixed demand (one run or charge)",
             "hatarido": "Daily deadline",
             "darabolhato": "Interruptible",
-            "kapcsolo": "Switch (for Control)"
+            "kapcsolo": "Switch (for Control)",
+            "homero": "Water temperature",
+            "liter": "Tank volume",
+            "cel_c": "Target temperature",
+            "hiszterezis": "Hysteresis",
+            "legionella": "Weekly legionella cycle",
+            "legionella_c": "Legionella temperature",
+            "cop": "COP"
           },
           "data_description": {
             "teljesitmeny_kw": "Power drawn from the grid while running.",
             "hatarido": "Must be done by (e.g. departure 07:00).",
-            "darabolhato": "Charger, battery: yes; washing machine: no."
+            "darabolhato": "Charger, battery: yes; washing machine: no.",
+            "hiszterezis": "Starts heating again this far below the target.",
+            "legionella": "Once a week heats to the legionella temperature if it was not reached in the last 7 days.",
+            "cop": "Resistive heater: 1; heat-pump water heater: 2.5–4."
           }
         }
       },
       "error": {
-        "nincs_igeny": "Set a state of charge sensor (with capacity and target) or a fixed demand."
+        "nincs_igeny": "Give a state-of-charge sensor (with capacity and target), for a water heater a thermometer (with volume and target), or a fixed demand."
       },
       "abort": {
         "reconfigure_successful": "Saved."
@@ -88,7 +98,8 @@
       "options": {
         "auto": "EV charger",
         "akku": "Home battery",
-        "fogyaszto": "Shiftable load"
+        "fogyaszto": "Shiftable load",
+        "bojler": "Water heater (hot water)"
       }
     },
     "fazis": {

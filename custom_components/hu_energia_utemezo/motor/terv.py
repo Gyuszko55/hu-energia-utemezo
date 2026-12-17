@@ -29,7 +29,7 @@ class Ar:
 class Eszkoz:
     azon: str
     nev: str
-    tipus: str  # auto | akku | fogyaszto
+    tipus: str  # auto | akku | fogyaszto | bojler
     kw: float  # a felvett teljesítmény menet közben
     igeny_kwh: float  # ennyi energia kell még
     hatarido: datetime | None = None  # eddig legyen meg (None: a görbe végéig)
@@ -215,6 +215,28 @@ def igeny_kwh(tipus: str, *, soc: float | None, cel_soc: float | None, kapacitas
     if soc is not None and cel_soc is not None and kapacitas:
         return round(max(cel_soc - soc, 0.0) / 100 * kapacitas / (hatasfok or 1.0), 3)
     return fix_kwh
+
+
+VIZ_KWH_PER_L_K = 0.001163  # 1 liter víz 1 °C-kal melegítése
+
+
+def bojler_cel(most: datetime, *, cel_c: float, legionella: bool, legionella_c: float,
+               utolso_legionella: datetime | None, het: timedelta = timedelta(days=7)) -> tuple[float, bool]:
+    """A bojler mostani célja. Hetente egyszer (ha az elmúlt 7 napban nem volt) legionella-ciklus: a cél a
+    legionella-hőfok. Visszaad: (cél °C, legionella-ciklus-e)."""
+    if legionella and (utolso_legionella is None or most - utolso_legionella >= het):
+        return max(legionella_c, cel_c), True
+    return cel_c, False
+
+
+def bojler_igeny_kwh(*, homerseklet: float, cel_c: float, liter: float, hiszterezis: float, fut: bool,
+                     cop: float = 1.0, hatasfok: float = 0.95) -> float:
+    """A hálózatból veendő energia a célhőfokig. Hiszterézis: csak akkor kezd, ha a víz a cél − hiszterézis alá hűlt;
+    ha már fűt (az ütemező kapcsolta be), a célig megy."""
+    kuszob = cel_c - (0.5 if fut else max(hiszterezis, 0.5))
+    if homerseklet >= kuszob:
+        return 0.0
+    return round((cel_c - homerseklet) * liter * VIZ_KWH_PER_L_K / max(cop, 0.1) / (hatasfok or 1.0), 3)
 
 
 def _ido(t: datetime | None) -> str:

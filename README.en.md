@@ -10,6 +10,7 @@ Plans when an EV should charge, when a home battery should charge or discharge, 
 
 - **Cheapest quarter-hours before the deadline** (time-of-use or 15-minute dynamic prices).
 - **Main-breaker limit** (phases × amps × 230 V): now with the measured house load, later with the configured base load. The EV charger is throttled (min 6 A); non-modulating loads wait.
+- **Water heater** (0.3): demand from water temperature, tank volume and target (÷ COP), hysteresis, weekly legionella cycle (default 65 °C).
 - **Solar surplus**, counted at the feed-in price, allocated once per quarter-hour.
 - **Now** override per device; **Why?** sensor with a plain-language explanation.
 - Service `hu_energia_utemezo.terv` (response only): every device's plan by quarter-hour.
