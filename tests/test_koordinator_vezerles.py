@@ -3,7 +3,7 @@
 import asyncio
 import logging
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -37,7 +37,8 @@ def koord(adat, allapotok, vezerles):
     k.hass = Hass(allapotok)
     sub = SimpleNamespace(subentry_type="eszkoz", data=adat, title="Autó")
     k.config_entry = SimpleNamespace(subentries={"s": sub}, data={"fazis": 1}, options={})
-    k.vezerles, k.allapot, k._kw_most, k._figyelmeztetve = vezerles, {"s": Allapot(sajat=True)}, {}, set()
+    k.vezerles, k.allapot, k._kw_most, k._figyelmeztetve = vezerles, {"s": Allapot(sajat=True, latta_be=True)}, {}, set()
+    k.azonnal = {}
     return k
 
 
@@ -73,6 +74,7 @@ def test_kulon_toltoaram_kapcsoloval():
     assert k.hass.hivasok == [("number", "set_value", 10), ("switch", "turn_on", None)]  # 0.4.2: előbb az áram
     allapot["switch.t"] = St("on")
     k.hass.hivasok.clear()
+    k.allapot["s"].valtas -= timedelta(minutes=10)  # a minimális bekapcsolt idő letelt
     fut(k, Terv("s", most=False))
     assert k.hass.hivasok == [("switch", "turn_off", None)]  # a kapcsoló állítja le, nem az áram
 
@@ -89,3 +91,18 @@ def test_kulon_toltoaram_menet_kozben_koveti_a_korlatot():
     k = koord({"kapcsolo": "switch.t", "aram_entitas": "number.aram", "teljesitmeny_kw": 7.4}, allapot, {"s": True})
     fut(k, Terv("s", [MOST], most=True, ok="legolcsobb", kw_negyed=[1.4]))  # már az övé, megy: csak az áramot állítja
     assert k.hass.hivasok == [("number", "set_value", 6)]
+
+
+def test_sikertelen_bekapcsolas_figyelmeztet_es_nem_kezi(caplog):
+    allapot = {"switch.t": St("off")}
+    k = koord({"kapcsolo": "switch.t", "teljesitmeny_kw": 2.0}, allapot, {"s": True})
+    k.allapot["s"] = Allapot()
+    fut(k, Terv("s", [MOST], most=True, ok="legolcsobb", kw_negyed=[2.0]))
+    assert k.hass.hivasok == [("switch", "turn_on", None)] and k.allapot["s"].sajat
+    k.allapot["s"].valtas -= timedelta(minutes=3)  # a türelmi idő letelt, a kapcsoló még mindig ki
+    i = {"nev": "Autó", "tipus": "auto", "miert": "x"}
+    with caplog.at_level(logging.WARNING):
+        asyncio.run(k._vegrehajt("s", i, Terv("s", [MOST], most=True, ok="legolcsobb", kw_negyed=[2.0]), MOST, 60.0, True))
+    a = k.allapot["s"]
+    assert not a.sajat and not a.felulirva and "nem sikerült" in i["miert"]
+    assert sum("nem jelzett vissza" in r.message for r in caplog.records) == 1

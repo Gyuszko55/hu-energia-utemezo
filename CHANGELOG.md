@@ -1,5 +1,13 @@
 # Változásnapló
 
+## 0.4.3 – 2026-12-18
+
+A valódi kapcsolás (Vezérlés) két hiányzó védelme, tesztekkel.
+
+- **Minimális be- és kikapcsolási idő (5–5 perc):** a relé nem kapkod, például ingadozó napelem-többletnél. A tervező veszi figyelembe: a nemrég bekapcsolt eszköz a mostani negyedórát is megkapja (és elsőbbséget kap a keretből), a nemrég kikapcsolt még nem indul. **A korlát előbbre való:** ha a nemrég bekapcsolt eszköz nem fér bele, kikapcsol. Az Azonnal nem várja ki a kikapcsolt időt; a nem megszakítható futásra nem vonatkozik (az úgyis a végéig megy).
+- **Türelmi idő a bekapcsolás után (2 perc):** amíg a kapcsoló vissza nem jelez, a „ki” állapot nem kézi közbenyúlás. Ha addig egyszer sem látszott bekapcsolva, a parancs sikertelen volt: nem közbenyúlás, a napló figyelmeztet, és a kikapcsolt idő után újra próbálja. Kézi közbenyúlás csak az, ha bekapcsolva látta, és utána kikapcsolták.
+- A Miért? szöveg jelzi, ha a minimális idő vagy a visszajelzésre várás miatt nem vált.
+
 ## 0.4.2 – 2026-12-18
 
 Javítások a 0.4.1 átnézése alapján.

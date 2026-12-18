@@ -23,7 +23,7 @@ from .motor.terv import (
     NEGYED, Ar, Eszkoz, Terv, akku_mod, bojler_cel, bojler_igeny_kwh, futo_foglalas, igeny_kwh, indoklas, kovetkezo_hatarido,
     negyed_kezdete, tervez,
 )
-from .motor.vegrehajt import Allapot, aram_a, lepes, uj_ciklus
+from .motor.vegrehajt import MIN_BE, MIN_KI, TURELEM, Allapot, aram_a, lepes, minido, uj_ciklus
 
 _LOGGER = logging.getLogger(__name__)
 FESZULTSEG = 230
@@ -175,10 +175,13 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
             info[sid] = {"nev": sub.title, "tipus": tipus, "soc": soc, "hatarido": hat, "igeny_kwh": igeny, **bojler}
             if igeny is None or a.fut_ig is not None:
                 continue
+            # minimális be-/kikapcsolási idő: csak ha valóban kapcsol (Vezérlés be)
+            kell, tilos = minido(a, most, azonnal=self.azonnal.get(sid, False)) if self.vezerles.get(sid) else (False, False)
+            info[sid]["minido"] = "be" if kell else "ki" if tilos else None
             eszk.append(Eszkoz(sid, sub.title, tipus, float(d.get(CONF_KW) or 0), igeny, hatarido=hat,
                                darabolhato=bool(d.get(CONF_DARABOLHATO, tipus != "fogyaszto")),
                                azonnal=self.azonnal.get(sid, False),
-                               min_kw=MIN_TOLTO_KW if tipus == "auto" else None))
+                               min_kw=MIN_TOLTO_KW if tipus == "auto" else None, most_kell=kell, most_tilos=tilos))
         tervek = {t.azon: t for t in tervez(arak, most, eszk, korlat_kw=korlat, alap_kw=float(b.get(CONF_ALAP_KW) or 0),
                                              most_haz_kw=haz_kw, tobblet_kw=tobblet_kw,
                                              tobblet_ar=None if tobblet_ar is None else float(tobblet_ar),
@@ -253,6 +256,16 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
         parancs = lepes(a, most, terv_most=terv.most, kw_most=kw_most if a.sajat else 0.0,
                         darabolhato=bool(d.get(CONF_DARABOLHATO, i["tipus"] != "fogyaszto")),
                         negyedek=len(terv.negyedek), bekapcsolva=be, dt_s=dt_s, van_ar=van_ar)
+        if a.uzenet == "sikertelen":
+            _LOGGER.warning("%s: a bekapcsolás után a kapcsoló (%s) %d percig nem jelzett vissza – sikertelennek veszi, "
+                            "később újra próbálja", i["nev"], eid, int(TURELEM.total_seconds() // 60))
+        if i.get("minido") == "be" and terv.most:
+            i["miert"] = i.get("miert", "") + f" Nemrég kapcsolt be: legalább {int(MIN_BE.total_seconds() // 60)} percig megy."
+        elif i.get("minido") == "ki" and not terv.most:
+            i["miert"] = i.get("miert", "") + f" Nemrég kapcsolt ki: legalább {int(MIN_KI.total_seconds() // 60)} percig áll."
+        i["miert"] = i.get("miert", "") + {"turelem": " Bekapcsolta, a kapcsoló visszajelzésére vár.",
+                       "sikertelen": " A bekapcsolás nem sikerült (a kapcsoló nem jelzett vissza) – később újra próbálja.",
+                       }.get(a.uzenet or "", "")
         if a.sajat:
             self._kw_most[sid] = kw_most if terv.most else float(d.get(CONF_KW) or 0)
         else:

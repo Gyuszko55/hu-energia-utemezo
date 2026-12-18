@@ -4,7 +4,7 @@
 
 Plans when an EV should charge, when a home battery should charge or discharge, and when a shiftable appliance (dishwasher, dryer, water heater) should run. Prices come from the price-curve sensor of [Rezsikövető](https://github.com/Gyuszko55/ha-energia-elszamolas-hu) (Hungarian utility tracker), solar surplus from its surplus sensor. The UI is in Hungarian and English.
 
-**Runs in shadow mode by default:** it plans and explains, but **switches nothing**. Real switching is enabled per device with the **Control** switch: switch / input_boolean or button; for an EV the charging current (number / input_number, A) is a separate field and on/off still goes through the switch. It only turns off what it turned on itself; after a manual intervention it leaves the device alone until the deadline. Without a price curve a device with a deadline runs in the earliest quarters; others are left alone.
+**Runs in shadow mode by default:** it plans and explains, but **switches nothing**. Real switching is enabled per device with the **Control** switch: switch / input_boolean or button; for an EV the charging current (number / input_number, A) is a separate field and on/off still goes through the switch. It only turns off what it turned on itself; after a manual intervention it leaves the device alone until the deadline. After switching on it runs at least 5 minutes, after switching off it stays off at least 5 minutes (the limit still comes first), and the switch has 2 minutes to report back. Without a price curve a device with a deadline runs in the earliest quarters; others are left alone.
 
 ## Features
 

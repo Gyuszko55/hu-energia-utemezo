@@ -37,6 +37,8 @@ class Eszkoz:
     azonnal: bool = False  # felhasználói kényszer: most, a korlátig
     elsobbseg: int = 0  # kisebb előbb (azonnal → határidő → többi)
     min_kw: float | None = None  # szabályozható teljesítmény alsó határa (autótöltő: 6 A); None: csak teljes kw-tal megy
+    most_kell: bool = False  # 0.4.3: nemrég kapcsolt be – a mostani negyedórában is menjen, ha a korlátba belefér
+    most_tilos: bool = False  # 0.4.3: nemrég kapcsolt ki – a mostani negyedórában még ne induljon
 
 
 @dataclass
@@ -107,7 +109,7 @@ def tervez(arak: list[Ar], most: datetime, eszkozok: list[Eszkoz], *, korlat_kw:
 
     tobblet_maradt = max(tobblet_kw, 0.0)
     ki: list[Terv] = []
-    rend = sorted(eszkozok, key=lambda e: (not e.azonnal, e.hatarido or datetime.max, e.elsobbseg, e.azon))
+    rend = sorted(eszkozok, key=lambda e: (not e.azonnal, not e.most_kell, e.hatarido or datetime.max, e.elsobbseg, e.azon))
     for e in rend:
         terv = Terv(e.azon)
         n = negyed_szam(e.igeny_kwh, e.kw)
@@ -132,7 +134,7 @@ def tervez(arak: list[Ar], most: datetime, eszkozok: list[Eszkoz], *, korlat_kw:
             return min(e.kw, kap(t)) if modul else e.kw
 
         vege = e.hatarido or (max(ar_e) + NEGYED)
-        jeloltek = [t for t in sorted(ar_e) if t + NEGYED <= vege and kap(t) >= also - 1e-9]
+        jeloltek = [t for t in sorted(ar_e) if t + NEGYED <= vege and kap(t) >= also - 1e-9 and not (e.most_tilos and t == t0)]
         # a többlet értéke: amennyit a mostani negyedórában a (még ki nem osztott) többlet fedez, az átvételi áron
         # „kerül” (elmaradt jóváírás)
         eff = dict(ar_e)
@@ -162,6 +164,9 @@ def tervez(arak: list[Ar], most: datetime, eszkozok: list[Eszkoz], *, korlat_kw:
         else:
             valasztott = _osszefuggo(jeloltek, n, eff) or []
             terv.ok = "legolcsobb"
+        if e.most_kell and e.darabolhato and t0 in jeloltek and t0 not in valasztott:
+            # minimális bekapcsolt idő: a mostani negyedóra is az övé (a korlátba belefér), a többi a megszokott sorrendben
+            valasztott = gyujt([t0] + sorted((t for t in jeloltek if t != t0), key=lambda t: (eff[t], t)))
         maradek = e.igeny_kwh
         for t in valasztott:
             p = telj(t)

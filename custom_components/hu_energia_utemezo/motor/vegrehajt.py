@@ -8,14 +8,23 @@ Szabályok:
 - Fix igénynél (töltöttség-szenzor nélkül) a ténylegesen bekapcsolt idő × teljesítmény csökkenti a hátralévő igényt.
 - Érvényes terv nélkül (`van_ar` hamis: nincs árgörbe és határidő, vagy nincs töltöttség-adat) nem kapcsol se be, se ki:
   ami megy, megy tovább. A nem megszakítható futás vége ettől függetlenül kikapcsol.
+- 0.4.3: minimális be- és kikapcsolási idő (a relé ne kapkodjon, pl. ingadozó napelem-többletnél): `minido()` adja
+  meg, és a TERVEZŐ veszi figyelembe (a mostani negyedórát lefoglalja, ill. kizárja) – így a korlát mindig előbbre
+  való: ha a nemrég bekapcsolt eszköz nem fér bele, kikapcsol.
+- 0.4.3: türelmi idő a bekapcsolás után. Amíg a kapcsoló vissza nem jelez, a „ki” állapot nem kézi közbenyúlás. Ha a
+  türelmi idő végéig egyszer sem látszott bekapcsolva, a parancs sikertelen volt: nem közbenyúlás, a kikapcsolt idő
+  letelte után újra próbálja. Kézi közbenyúlás csak az, ha bekapcsolva látta, és utána kikapcsolták.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 NEGYED = timedelta(minutes=15)
+MIN_BE = timedelta(minutes=5)  # bekapcsolás után legalább ennyit megy
+MIN_KI = timedelta(minutes=5)  # kikapcsolás után legalább ennyit áll
+TURELEM = timedelta(minutes=2)  # ennyi ideje van a kapcsolónak visszajelezni a bekapcsolást
 
 
 @dataclass
@@ -27,19 +36,27 @@ class Allapot:
     kesz: bool = False  # nem megszakítható: lefutott ebben a ciklusban
     felulirva: bool = False  # kézzel közbenyúltak: a ciklus végéig nem nyúl hozzá
     legionella: datetime | None = None  # 0.3, bojler: mikor érte el utoljára a legionella-hőfokot
+    valtas: datetime | None = None  # 0.4.3: az utolsó saját kapcsolás ideje
+    valtas_be: bool = False  # az utolsó saját kapcsolás bekapcsolás volt-e
+    latta_be: bool = False  # a saját bekapcsolás óta látszott-e bekapcsolva (visszajelzett)
+    uzenet: str | None = field(default=None, compare=False)  # ebben a lépésben: "minido" | "turelem" | "sikertelen"
 
     def adat(self) -> dict:
         return {"sajat": self.sajat, "ciklus": self.ciklus.isoformat() if self.ciklus else None,
                 "kesz_kwh": round(self.kesz_kwh, 3), "fut_ig": self.fut_ig.isoformat() if self.fut_ig else None,
                 "kesz": self.kesz, "felulirva": self.felulirva,
-                "legionella": self.legionella.isoformat() if self.legionella else None}
+                "legionella": self.legionella.isoformat() if self.legionella else None,
+                "valtas": self.valtas.isoformat() if self.valtas else None, "valtas_be": self.valtas_be,
+                "latta_be": self.latta_be}
 
     @classmethod
     def betolt(cls, d: dict | None) -> Allapot:
         d = d or {}
         ido = lambda k: datetime.fromisoformat(d[k]) if d.get(k) else None  # noqa: E731
-        return cls(bool(d.get("sajat")), ido("ciklus"), float(d.get("kesz_kwh") or 0), ido("fut_ig"),
-                   bool(d.get("kesz")), bool(d.get("felulirva")), ido("legionella"))
+        sajat = bool(d.get("sajat"))
+        return cls(sajat, ido("ciklus"), float(d.get("kesz_kwh") or 0), ido("fut_ig"), bool(d.get("kesz")),
+                   bool(d.get("felulirva")), ido("legionella"), ido("valtas"), bool(d.get("valtas_be", sajat)),
+                   bool(d.get("latta_be", sajat)))  # 0.4.3 előtti mentés: ami az övé volt, az már visszajelzett
 
 
 def uj_ciklus(a: Allapot, hatarido: datetime | None) -> None:
@@ -49,11 +66,29 @@ def uj_ciklus(a: Allapot, hatarido: datetime | None) -> None:
             a.fut_ig = None
 
 
+def _valt(a: Allapot, most: datetime, be: bool) -> None:
+    a.valtas, a.valtas_be = most, be
+    if be:
+        a.latta_be = False
+
+
 def lepes(a: Allapot, most: datetime, *, terv_most: bool, kw_most: float, darabolhato: bool, negyedek: int,
-          bekapcsolva: bool | None, dt_s: float, van_ar: bool) -> str | None:
+          bekapcsolva: bool | None, dt_s: float, van_ar: bool, turelem: timedelta = TURELEM) -> str | None:
     """Egy lépés (percenként). Visszaadja a parancsot: "be" | "ki" | None. bekapcsolva: a kapcsoló mostani állapota
     (None: nem tudni, pl. nyomógomb)."""
-    if a.sajat and bekapcsolva is False:  # kézzel kikapcsolták, amit ő kapcsolt be
+    a.uzenet = None
+    ota = most - a.valtas if a.valtas is not None else None
+    if a.sajat and bekapcsolva is True:
+        a.latta_be = True
+    if a.sajat and bekapcsolva is False and not a.latta_be and a.valtas_be:
+        if ota is not None and ota < turelem:
+            a.uzenet = "turelem"  # a kapcsoló még nem jelzett vissza
+            return None
+        # egyszer sem látszott bekapcsolva: a parancs nem sikerült – nem kézi közbenyúlás, később újra próbálja
+        a.sajat, a.fut_ig, a.uzenet = False, None, "sikertelen"
+        _valt(a, most, False)
+        return None
+    if a.sajat and bekapcsolva is False:  # kézzel kikapcsolták, amit ő kapcsolt be (és bekapcsolva látta)
         a.sajat, a.felulirva, a.fut_ig = False, True, None
         if not darabolhato:
             a.kesz = True
@@ -68,22 +103,38 @@ def lepes(a: Allapot, most: datetime, *, terv_most: bool, kw_most: float, darabo
                 a.fut_ig, a.kesz = None, True
                 if a.sajat:
                     a.sajat = False
+                    _valt(a, most, False)
                     return "ki"
             return None
         if terv_most and not a.kesz and van_ar:
             a.fut_ig = most + NEGYED * max(negyedek, 1)
             a.sajat = True
+            _valt(a, most, True)
             return "be"
         return None
     if terv_most and van_ar and not a.sajat:
         if bekapcsolva:  # már megy (kézzel): nem az övé, nem is kapcsolja ki
             return None
         a.sajat = True
+        _valt(a, most, True)
         return "be"
     if not terv_most and a.sajat and van_ar:
         a.sajat = False
+        _valt(a, most, False)
         return "ki"
     return None
+
+
+def minido(a: Allapot, most: datetime, *, azonnal: bool = False, min_be: timedelta = MIN_BE,
+           min_ki: timedelta = MIN_KI) -> tuple[bool, bool]:
+    """(most_kell, most_tilos): nemrég kapcsolta be (és megy) – a mostani negyedórában is menjen; nemrég kapcsolt ki
+    (vagy nem sikerült bekapcsolni) – a mostani negyedórában még ne induljon. Az Azonnal nem várja ki a kikapcsolt időt."""
+    if a.valtas is None:
+        return False, False
+    ota = most - a.valtas
+    kell = a.sajat and a.valtas_be and a.fut_ig is None and ota < min_be
+    tilos = not a.sajat and not a.valtas_be and ota < min_ki and not azonnal
+    return kell, tilos
 
 
 def aram_a(kw: float, fazis: int, min_a: float | None = None, max_a: float | None = None) -> int:
