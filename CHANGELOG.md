@@ -2,6 +2,8 @@
 
 ## Kártya – 2026-12-18
 
+Kártya 1.6.0: **tervező** az Energia-ütemezőhöz (a Legolcsóbb fogyasztási időpontok / Okos autótöltés csempén): 24 órás idővonal negyedórás árral, eszközönkénti tervvel, határidővel és a korláttal; Azonnal és Vezérlés gomb eszközönként.
+
 Nem integráció-kiadás: a tárolóba került a **Ház és rezsi** irányítópult-kártya (`kartya/`, 1.5.0) vizuális szerkesztővel. Kézzel telepíthető, lásd [kartya/README.md](kartya/README.md).
 
 ## 0.3.0 – 2026-12-17

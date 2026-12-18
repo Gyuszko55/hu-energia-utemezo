@@ -23,7 +23,7 @@
  * kep: /local/haz-es-rezsi/haz.jpg        # fotó a házrajz helyett (nem kötelező)
  * teljes: true                          # önálló dashboard (panel nézet): teljes magasság, középre igazítva
  */
-const VERZIO = "1.5.0";
+const VERZIO = "1.6.0";
 const FRISSITES_MS = 5 * 60 * 1000;
 
 const ft = (v) => (v === null || v === undefined || isNaN(v) ? "–" : Math.round(Number(v)).toLocaleString("hu-HU") + " Ft");
@@ -53,6 +53,61 @@ function vonalGraf(sorok, { egys = "", hatar = null, tizedes = 1 } = {}) {
     <text x="${BAL - 4}" y="${y(hi) + 4}" text-anchor="end" class="gt">${szam(hi, tizedes)}</text><text x="${BAL - 4}" y="${y(lo) + 4}" text-anchor="end" class="gt">${szam(lo, tizedes)}</text>
     ${h}${ut}
     <text x="${BAL}" y="${MA - 3}" class="gt">${oraTxt(t0)}</text><text x="${SZ - 6}" y="${MA - 3}" text-anchor="end" class="gt">${oraTxt(t1)}</text></svg>`;
+}
+/* 1.6: tervező – 24 órás idővonal: felül a negyedórás ár, alatta eszközönként a tervezett futás (határidővel),
+   alul az összes tervezett teljesítmény a kismegszakító-korláttal */
+const TIPUS = { auto: "autótöltő", akku: "házi akku", bojler: "bojler", fogyaszto: "fogyasztó" };
+const TSZIN = { auto: "#2ee6e6", akku: "#8cff6b", bojler: "#ffb347", fogyaszto: "#b48cff" };
+function negyedIdo(s, most) {
+  const m = /^(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(s || ""); if (!m) return null;
+  const n = new Date(most), d = new Date(n.getFullYear(), +m[1] - 1, +m[2], +m[3], +m[4]);
+  if (d - n > 200 * 864e5) d.setFullYear(d.getFullYear() - 1); else if (n - d > 200 * 864e5) d.setFullYear(d.getFullYear() + 1);
+  return d.getTime();
+}
+function tervezoGraf(arak, eszk, korlat, most) {
+  const W = SZ, BT = 118, JT = 6, t0 = Math.floor(most / 9e5) * 9e5, t1 = t0 + 864e5, sz = W - BT - JT, qw = sz / 96;
+  const x = (t) => BT + (t - t0) / (t1 - t0) * sz;
+  const vag = (s, n) => s.length > n ? s.slice(0, n - 1) + "…" : s;
+  let o = "", y = 6;
+  /* ár */
+  const p = arak.filter((q) => q.v != null && q.t + 9e5 > t0 && q.t < t1);
+  const AM = 58;
+  if (p.length) {
+    const lo = Math.min(...p.map((q) => q.v)), hi = Math.max(...p.map((q) => q.v)), egy = hi - lo < 0.01;
+    const hh = (v) => egy ? AM * 0.45 : 6 + (v - lo) / (hi - lo) * (AM - 6);
+    o += p.map((q) => { const h = hh(q.v); return `<rect x="${Math.max(x(q.t), BT).toFixed(1)}" y="${(y + AM - h).toFixed(1)}" width="${Math.max(qw - 0.8, 0.8).toFixed(1)}" height="${h.toFixed(1)}" rx="1" fill="${egy ? "#2ee6e6" : q.v - lo < (hi - lo) * 0.2 ? "#8cff6b" : q.v - lo > (hi - lo) * 0.8 ? "#ff8a65" : "#2ee6e6"}" opacity=".8"/>`; }).join("");
+    o += `<text x="4" y="${y + 16}" class="tg fo">Ár</text><text x="4" y="${y + 34}" class="tg">${egy ? szam(hi, 1) : szam(lo, 0) + "–" + szam(hi, 0)}</text><text x="4" y="${y + 52}" class="tg">Ft/kWh</text>`;
+  } else o += `<text x="4" y="${y + 20}" class="tg fo">Ár</text><text x="${BT}" y="${y + 26}" class="tg">nincs árgörbe (argorbe:)</text>`;
+  y += AM + 10;
+  /* eszközök */
+  const SV = 28, ossz = new Array(96).fill(0);
+  eszk.forEach(([n, e]) => {
+    const szin = TSZIN[e.tipus] || "#2ee6e6";
+    o += `<rect x="${BT}" y="${y}" width="${sz}" height="${SV - 4}" rx="3" class="sav"/><text x="4" y="${y + 17}" class="tg fo">${esc(vag(n, 11))}</text>`;
+    (e.negyedek || []).forEach((q, i) => {
+      const t = negyedIdo(q, most); if (t === null || t + 9e5 <= t0 || t >= t1) return;
+      const k = Math.floor((t - t0) / 9e5); if (k >= 0 && k < 96) ossz[k] += Number(e.kw_negyed?.[i] ?? 0) || 0;
+      o += `<rect x="${Math.max(x(t), BT).toFixed(1)}" y="${y + 1}" width="${Math.max(qw - 0.6, 1).toFixed(1)}" height="${SV - 6}" rx="2" fill="${szin}"/>`;
+    });
+    const hd = e.hatarido ? new Date(e.hatarido).getTime() : null;
+    if (hd && hd > t0 && hd <= t1) o += `<line x1="${x(hd).toFixed(1)}" x2="${x(hd).toFixed(1)}" y1="${y - 2}" y2="${y + SV - 2}" stroke="#ff8a65" stroke-width="2"/>`;
+    y += SV;
+  });
+  if (!eszk.length) { o += `<text x="${BT}" y="${y + 12}" class="tg">nincs eszköz az ütemezőben</text>`; y += SV; }
+  /* összes tervezett teljesítmény a korláttal */
+  y += 4; const OM = 40, mx = Math.max(korlat || 0, ...ossz, 0.1);
+  o += `<text x="4" y="${y + 17}" class="tg fo">Összesen</text><text x="4" y="${y + 35}" class="tg">kW</text>`;
+  o += ossz.map((v, k) => v > 0 ? `<rect x="${(BT + k * qw).toFixed(1)}" y="${(y + OM - v / mx * OM).toFixed(1)}" width="${Math.max(qw - 0.6, 1).toFixed(1)}" height="${(v / mx * OM).toFixed(1)}" fill="#cfe9ff" opacity=".55"/>` : "").join("");
+  if (korlat) o += `<line x1="${BT}" x2="${W - JT}" y1="${y}" y2="${y}" stroke="#ff8a65" stroke-dasharray="5 4"/><text x="${W - JT}" y="${y + 16}" text-anchor="end" class="tg piros">korlát ${szam(korlat, 1)} kW</text>`;
+  o += `<line x1="${BT}" x2="${W - JT}" y1="${y + OM}" y2="${y + OM}" class="racsv"/>`;
+  y += OM + 4;
+  /* óra-rács és „most” */
+  let racs = "";
+  for (let t = Math.ceil(t0 / 108e5) * 108e5; t <= t1; t += 108e5) {
+    racs += `<line x1="${x(t).toFixed(1)}" x2="${x(t).toFixed(1)}" y1="4" y2="${y}" class="racsv"/>` + (Math.abs(x(t) - x(most)) < 34 ? "" : `<text x="${x(t).toFixed(1)}" y="${y + 17}" text-anchor="middle" class="tg">${new Date(t).getHours()}h</text>`);
+  }
+  const xm = x(most).toFixed(1);
+  return `<svg viewBox="0 0 ${W} ${y + 22}" class="graf">${racs}${o}<line x1="${xm}" x2="${xm}" y1="2" y2="${y}" stroke="#ffffff" stroke-width="1.5"/><text x="${xm}" y="${y + 17}" text-anchor="middle" class="tg fo">most</text></svg>`;
 }
 function oszlopGraf(pontok, most) {
   const p = pontok.filter((q) => q.v !== null && q.t + 15 * 60000 > most).slice(0, 96);
@@ -155,7 +210,33 @@ class EnergiaKozpontKartya extends HTMLElement {
   _figyelt() {
     const c = this._c;
     return [this._futesId(), ...["napelem", "akku_soc", "futes_koltseg", "futes_fogyasztas", "klima", "haz_teljesitmeny", "szabad_teljesitmeny", "tarifa_ajanlo", "d_kulonbseg"]
-      .map((k) => c[k])].filter(Boolean);
+      .map((k) => c[k]), ...this._utemKapcsolok()].filter(Boolean);
+  }
+
+  /* 1.6: a tervező az ütemezett eszközök csempéjén nyílik (autótöltésen csak, ha van autótöltő) */
+  _tervezoKell(k) {
+    const e = Object.values(this._utem?.eszkozok || {});
+    return k === "auto" ? e.some((x) => x.tipus === "auto") : k === "fogyasztas" ? e.length > 0 : false;
+  }
+  /* 1.6: az ütemező kapcsolói (Azonnal, Vezérlés) eszközönként */
+  _utemKapcsolok() { return Object.entries(this._hass?.entities || {}).filter(([e, x]) => x.platform === "hu_energia_utemezo" && e.startsWith("switch.")).map(([e]) => e); }
+  _kapcsolok(nev) {
+    const H = this._hass, out = {};
+    const dev = Object.values(H.devices || {}).find((d) => d.name_by_user === nev || d.name === nev);
+    for (const [eid, en] of Object.entries(H.entities || {})) {
+      if (en.platform !== "hu_energia_utemezo" || !eid.startsWith("switch.")) continue;
+      const fn = H.states[eid]?.attributes?.friendly_name || "";
+      if (dev ? en.device_id !== dev.id : !fn.startsWith(nev)) continue;
+      const k = en.translation_key || (/azonnal/i.test(eid) ? "azonnal" : /vezerles/i.test(eid) ? "vezerles" : null);
+      if (k === "azonnal" || k === "vezerles") out[k] = eid;
+    }
+    return out;
+  }
+  /* 1.6: árgörbe-pontok a tervezőhöz: a beállított argorbe, ennek híján az első Rezsikövető árgörbe */
+  _arPontok() {
+    const S = this._hass.states;
+    const a = (this._c.argorbe && S[this._c.argorbe]) || Object.values(S).find((s) => s.entity_id.startsWith("sensor.") && Array.isArray(s.attributes?.pontok) && s.entity_id.endsWith("_argorbe"));
+    return (a?.attributes?.pontok || []).map((q) => ({ t: new Date(q.t).getTime(), v: q.ar == null ? null : Number(q.ar) }));
   }
 
   async _szolg(domain, service) {
@@ -353,7 +434,9 @@ class EnergiaKozpontKartya extends HTMLElement {
   _ablak(k) {
     const t = this._csempek?.[k]; if (!t) return "";
     const sorok = this._reszlet(k, t);
-    const html = sorok.map((r) => r.graf !== undefined ? (r.graf ? `<div class="p-graf">${r.graf}${r.jel ? `<div class="p-jel">${r.jel}</div>` : ""}</div>` : `<div class="p-graf ures">${r.ures || "Grafikon betöltése…"}</div>`)
+    const html = sorok.map((r) => r.gombok ? `<div class="p-gombok">${r.gombok.map((g) => `<button class="kapcs ${g.on ? "be" : ""}" data-kapcsol="${esc(g.eid)}" aria-pressed="${g.on}">
+        <ha-icon icon="${g.ikon}"></ha-icon><span><b>${esc(g.nev)}: ${g.on ? "be" : "ki"}</b><small>${esc(g.sugo)}</small></span></button>`).join("")}</div>`
+      : r.graf !== undefined ? (r.graf ? `<div class="p-graf">${r.graf}${r.jel ? `<div class="p-jel">${r.jel}</div>` : ""}</div>` : `<div class="p-graf ures">${r.ures || "Grafikon betöltése…"}</div>`)
       : r.fej !== undefined
       ? `<div class="p-csop">${esc(r.fej)}</div>`
       : `<div class="p-sor ${r.ent ? "kat" : ""} ${r.halvany ? "halvany" : ""}" ${r.ent ? `data-ent="${esc(r.ent)}"` : ""}>
@@ -361,7 +444,7 @@ class EnergiaKozpontKartya extends HTMLElement {
           <div class="p-e ${r.jo ? "jo" : ""} ${r.rossz ? "rossz" : ""}">${esc(r.e ?? "")}${r.ent ? '<ha-icon icon="mdi:chevron-right"></ha-icon>' : ""}</div></div>`).join("");
     return `<div class="hatter" data-bezar></div>
       <div class="p-ablak ${this._c.teljes ? "nagy-p" : ""}" role="dialog" aria-label="${esc(t.cim)}">
-        <div class="p-fej"><div class="ikon kicsi"><ha-icon icon="${t.ikon}"></ha-icon></div><span>${esc(t.cim)}</span>
+        <div class="p-fej"><div class="ikon kicsi"><ha-icon icon="${this._tervezoKell(k) ? "mdi:chart-timeline" : t.ikon}"></ha-icon></div><span>${this._tervezoKell(k) ? "Tervező · Energia-ütemező" : esc(t.cim)}</span>
           <button class="x" data-bezar aria-label="Bezárás"><ha-icon icon="mdi:close"></ha-icon></button></div>
         ${t.halvany ? `<div class="p-nincs">Ez a funkció nálatok most nem működik – lent látszik, mi kellene hozzá.</div>` : ""}
         <div class="lista">${html || '<div class="p-sor"><div class="p-c">Nincs adat</div></div>'}</div>
@@ -375,8 +458,14 @@ class EnergiaKozpontKartya extends HTMLElement {
     const villany = fk.filter((f) => f.kozmu === "villany");
     const eszk = Object.entries(u?.eszkozok || {});
     const r = [];
-    const eszkSorok = (lista) => lista.forEach(([n, e]) => {
-      r.push({ fej: n });
+    const eszkSorok = (lista, gomb = false) => lista.forEach(([n, e]) => {
+      r.push({ fej: gomb ? `${n} · ${TIPUS[e.tipus] || e.tipus}` : n });
+      if (gomb) {
+        const k = this._kapcsolok(n), g = [];
+        if (k.azonnal) g.push({ eid: k.azonnal, nev: "Azonnal", ikon: "mdi:play-circle-outline", on: S[k.azonnal]?.state === "on", sugo: "most, a korlátig" });
+        if (k.vezerles) g.push({ eid: k.vezerles, nev: "Vezérlés", ikon: "mdi:power-plug-outline", on: S[k.vezerles]?.state === "on", sugo: "valóban kapcsol" });
+        if (g.length) r.push({ gombok: g });
+      }
       r.push({ c: "Állapot", e: e.ok === "fut" ? "fut" : e.most ? "most menne" : e.kezdes ? "vár" : "–", jo: e.most || e.ok === "fut" });
       r.push({ c: "Miért", e: OK[e.ok] || e.ok || "–", al: e.miert || null });
       if (e.kezdes) r.push({ c: "Tervezett idő", e: `${ido(e.kezdes)} – ${ido(e.vege)}`, al: e.negyedek?.length ? `${e.negyedek.length} negyedóra` : null });
@@ -385,7 +474,8 @@ class EnergiaKozpontKartya extends HTMLElement {
       if (e.igeny_kwh != null) r.push({ c: "Igény", e: `${szam(e.igeny_kwh, 2)} kWh` });
       if (e.soc != null) r.push({ c: "Töltöttség", e: `${szam(e.soc, 0)} %` });
       if (e.hatarido) r.push({ c: "Határidő", e: `${nap(e.hatarido)} ${ido(e.hatarido)}` });
-      if (u?.vezerles && n in u.vezerles) r.push({ c: "Vezérlés", e: u.vezerles[n] ? "be – kapcsol" : "ki – csak javasol", jo: u.vezerles[n] });
+      if (e.homerseklet != null) r.push({ c: "Víz most", e: `${szam(e.homerseklet, 1)} °C`, al: e.cel_c != null ? `cél ${szam(e.cel_c, 0)} °C${e.legionella_ciklus ? " (legionella)" : ""}` : null });
+      if (!gomb && u?.vezerles && n in u.vezerles) r.push({ c: "Vezérlés", e: u.vezerles[n] ? "be – kapcsol" : "ki – csak javasol", jo: u.vezerles[n] });
     });
     switch (k) {
       case "napelem": {
@@ -398,13 +488,27 @@ class EnergiaKozpontKartya extends HTMLElement {
         if (t.halvany) { r.push({ fej: "Mi kellene hozzá" }); r.push({ c: "Napelem teljesítmény-szenzor", e: "napelem:" }); r.push({ c: "Akku töltöttség-szenzor (%)", e: "akku_soc:" }); r.push({ c: "Akku az Energia-ütemezőben", e: "eszköz: akku" }); }
         break;
       }
-      case "auto": {
-        const au = eszk.filter(([, e]) => e.tipus === "auto");
-        if (au.length) eszkSorok(au);
-        else { r.push({ fej: "Mi kellene hozzá" }); r.push({ c: "Autótöltő (kapcsoló vagy áramerősség-szám)", e: "nincs" }); r.push({ c: "Energia-ütemező → eszköz hozzáadása", e: "típus: autó" }); r.push({ c: "Az autó töltöttsége (nem kötelező)", e: "SOC-szenzor" }); }
-        r.push({ fej: "Hálózat" }); r.push({ c: "Szabad teljesítmény most", e: this._num("szabad_teljesitmeny") !== null ? `${szam(this._num("szabad_teljesitmeny"), 2)} kW` : "–", ent: c.szabad_teljesitmeny });
+      case "auto": case "fogyasztas": if (this._tervezoKell(k)) {
+        const elso = k === "auto" ? (e) => e.tipus === "auto" : (e) => e.tipus !== "auto";
+        const sor = [...eszk].sort(([, a], [, b]) => elso(b) - elso(a));
+        r.push({ graf: tervezoGraf(this._arPontok(), sor, u.korlat_kw, Date.now()),
+          jel: "Felül a negyedórás ár (zöld olcsó, narancs drága), alatta eszközönként a tervezett futás, piros vonal: határidő; alul az összes tervezett teljesítmény a korláttal" });
+        r.push({ fej: "Ütemező" });
+        const vez = Object.values(u.vezerles || {}).some(Boolean);
+        r.push({ c: "Üzem", e: vez ? "vezérel" : "árnyéküzem", al: vez ? "a Vezérlés-kapcsolós eszközöket valóban kapcsolja" : "csak javasol, semmit nem kapcsol", jo: vez });
+        if (u.korlat_kw) r.push({ c: "Korlát (kismegszakító)", e: `${szam(u.korlat_kw, 2)} kW` });
+        const szb = this._num("szabad_teljesitmeny"); if (szb !== null) r.push({ c: "Szabad most", e: `${szam(szb, 2)} kW`, ent: c.szabad_teljesitmeny, jo: true });
+        if (u.tobblet_kw) r.push({ c: "Napelem-többlet most", e: `${szam(u.tobblet_kw, 2)} kW` });
+        r.push({ c: "Árforrás", e: ARFORRAS[u.arforras] || u.arforras || "–" });
+        eszkSorok(sor, true);
         break;
       }
+      if (k === "fogyasztas") { r.push({ fej: "Mi kellene hozzá" }); r.push({ c: "Energia-ütemező → eszköz hozzáadása", e: "fogyasztó, bojler, akku" }); break; }
+      { const au = eszk.filter(([, e]) => e.tipus === "auto");
+        if (au.length) eszkSorok(au);
+        else { r.push({ fej: "Mi kellene hozzá" }); r.push({ c: "Autótöltő (kapcsoló vagy áramerősség-szám)", e: "nincs" }); r.push({ c: "Energia-ütemező → eszköz hozzáadása", e: "típus: autó" }); r.push({ c: "Az autó töltöttsége (nem kötelező)", e: "SOC-szenzor" }); }
+        r.push({ fej: "Hálózat" }); r.push({ c: "Szabad teljesítmény most", e: this._num("szabad_teljesitmeny") !== null ? `${szam(this._num("szabad_teljesitmeny"), 2)} kW` : "–", ent: c.szabad_teljesitmeny }); }
+        break;
       case "futes": {
         const f = this._futesSt(), kl = this._st("klima"), hc = this._hc(f), fid = f?.entity_id;
         if (f) {
@@ -536,12 +640,6 @@ class EnergiaKozpontKartya extends HTMLElement {
         r.push({ c: d > 0 ? "A mostani fogyasztással a D-tarifa drágább lenne." : "A mostani fogyasztással a D-tarifa olcsóbb lehet.", e: "" });
         break;
       }
-      case "fogyasztas": {
-        const fo = eszk.filter(([, e]) => e.tipus !== "auto");
-        if (fo.length) eszkSorok(fo); else r.push({ c: "Nincs ütemezett fogyasztó", e: "" });
-        r.push({ fej: "Ütemező" }); r.push({ c: "Árforrás", e: ARFORRAS[u?.arforras] || u?.arforras || "–" });
-        break;
-      }
       case "tarifa": {
         const ta = this._st("tarifa_ajanlo");
         if (ta?.attributes?.tarifak) {
@@ -614,6 +712,11 @@ class EnergiaKozpontKartya extends HTMLElement {
       el.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); nyit(ev); } });
     });
     this.shadowRoot.querySelectorAll("[data-bezar]").forEach((el) => el.addEventListener("click", () => { this._nyitott = null; this._rajzol(); }));
+    this.shadowRoot.querySelectorAll("[data-kapcsol]").forEach((el) => el.addEventListener("click", async (ev) => {
+      ev.stopPropagation(); el.disabled = true;
+      try { await this._hass.callService("switch", "toggle", { entity_id: el.dataset.kapcsol }); } catch (e) { /* a következő frissítés úgyis mutatja */ }
+      setTimeout(() => this._betolt(), 1500);
+    }));
     this.shadowRoot.querySelectorAll(".lista [data-ent]").forEach((el) => el.addEventListener("click", () => {
       this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: el.dataset.ent } }));
     }));
@@ -687,6 +790,11 @@ button.ikon{cursor:pointer;padding:0;font:inherit;transition:transform .1s,box-s
 .p-graf{margin:10px 0 4px;padding:8px 6px 4px;border-radius:12px;background:rgba(8,22,44,.6);border:1px solid rgba(46,230,230,.25)}
 .p-graf.ures{font-size:12.5px;color:#9fb8d0;text-align:center;padding:14px}
 .graf{width:100%;height:auto;display:block}.graf .gt{fill:#9fb8d0;font-size:10.5px}.graf .gt.piros{fill:#ff8a65}.graf .racsv{stroke:rgba(207,233,255,.15)}
+.p-gombok{display:flex;gap:8px;padding:6px 0 8px;flex-wrap:wrap}
+.kapcs{flex:1 1 140px;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;border:1px solid rgba(207,233,255,.25);background:rgba(8,22,44,.6);color:#cfe9ff;font:inherit;cursor:pointer;text-align:left}
+.kapcs span{display:flex;flex-direction:column}.kapcs b{font-size:13.5px}.kapcs small{font-size:11px;color:#9fb8d0}
+.kapcs.be{border-color:#8cff6b;background:rgba(140,255,107,.12)}.kapcs.be ha-icon{color:#8cff6b}.kapcs:disabled{opacity:.5}
+.graf .tg{fill:#9fb8d0;font-size:15px}.graf .tg.fo{fill:#cfe9ff;font-weight:600}.graf .tg.piros{fill:#ff8a65}.graf .sav{fill:rgba(207,233,255,.06)}
 .p-jel{font-size:11.5px;color:#9fb8d0;padding:2px 4px 2px}
 `;
 
