@@ -163,3 +163,67 @@ def test_kartya_eroforras_torlese():
     hass = SimpleNamespace(data={LOVELACE_DATA: SimpleNamespace(resource_mode="storage", resources=res)})
     asyncio.run(KA.kartya_eltavolit(hass))
     assert [e["id"] for e in elemek] == ["2"]
+
+
+# --- összevonás előtti javítások: vegyes határidő, helyi idő a szenzor-jellemzőkben, újrafelvétel, állapotfájl
+
+
+def test_hatarido_nelkuli_eszkoz_mellett_sem_all_le():
+    from custom_components.hu_energia_utemezo.motor.terv import NEGYED, Ar, Eszkoz, tervez
+
+    t0 = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)
+    ki = tervez([Ar(t0 + NEGYED * k, 50.0) for k in range(8)], t0,
+                [Eszkoz("b", "B", "fogyaszto", 1.0, 0.5), Eszkoz("a", "A", "fogyaszto", 1.0, 0.5, hatarido=t0 + NEGYED * 8)])
+    assert [t.azon for t in ki] == ["a", "b"]  # a határidős előbb, a határidő nélküli hátra
+
+
+def test_szenzor_jellemzok_helyi_idoben():
+    from custom_components.hu_energia_utemezo import sensor as S
+
+    terv = Terv("a", [datetime(2026, 12, 17, 11, 0, tzinfo=UTC), datetime(2026, 12, 17, 11, 15, tzinfo=UTC)],
+                ok="legolcsobb", koltseg_ft=10.0)
+    i = {"terv": terv, "igeny_kwh": 0.5, "soc": None, "hatarido": datetime(2026, 12, 18, 6, 0, tzinfo=UTC)}
+    koord_ = SimpleNamespace(data={"eszkozok": {"a": i}})
+    k = object.__new__(S.TervezettKoltseg)
+    k.coordinator, k.sid = koord_, "a"
+    assert k.extra_state_attributes["negyedek"] == ["12:00", "12:15"]  # télen UTC+1
+    n = object.__new__(S.KovetkezoIndulas)
+    n.coordinator, n.sid = koord_, "a"
+    a = n.extra_state_attributes
+    assert a["vege"] == "2026-12-17T12:30:00+01:00" and a["hatarido"] == "2026-12-18T07:00:00+01:00"
+
+
+def test_ujrafelvetelkor_az_eroforras_visszajon():
+    hass = SimpleNamespace(data={"hu_energia_utemezo": {"kartya_url": "/hu_energia_utemezo/haz-es-rezsi-kartya.js?v=1"}},
+                           is_running=True)
+    hivas = []
+
+    async def ero(h, url):
+        hivas.append(url)
+
+    with patch.object(KA, "_lovelace_eroforras", ero):
+        asyncio.run(KA.kartya_ujra(hass))
+        asyncio.run(KA.kartya_ujra(SimpleNamespace(data={}, is_running=True)))  # még nincs regisztrálva: nem nyúl
+    assert hivas == ["/hu_energia_utemezo/haz-es-rezsi-kartya.js?v=1"]
+
+
+def test_eltavolitaskor_az_allapotfajl_is_torlodik():
+    import custom_components.hu_energia_utemezo as I
+
+    torolt, kartya = [], []
+
+    class Tar:
+        def __init__(self, hass, ver, kulcs):
+            self.kulcs = kulcs
+
+        async def async_remove(self):
+            torolt.append(self.kulcs)
+
+    async def elt(h):
+        kartya.append(True)
+
+    masik = SimpleNamespace(entry_id="masik")
+    hass = SimpleNamespace(config_entries=SimpleNamespace(async_entries=lambda d: [masik]))
+    with patch.object(I, "Store", Tar), patch.object(I, "kartya_eltavolit", elt):
+        asyncio.run(I.async_remove_entry(hass, SimpleNamespace(entry_id="egy")))
+    assert torolt == ["hu_energia_utemezo.egy"] and kartya == []  # van még ütemező: a kártya marad

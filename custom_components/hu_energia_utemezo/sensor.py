@@ -17,9 +17,10 @@ AKKU_MODOK = ["toltes", "onfogyasztas", "tartas"]
 
 
 def _tz(t: datetime | None) -> datetime | None:
+    """Helyi, időzónás idő (a tervező UTC-ben számol; a jellemzők helyi időt mutatnak)."""
     if t is None:
         return None
-    return t if t.tzinfo is not None else t.replace(tzinfo=dt_util.get_default_time_zone())
+    return dt_util.as_local(t if t.tzinfo is not None else t.replace(tzinfo=dt_util.get_default_time_zone()))
 
 
 async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddEntitiesCallback) -> None:
@@ -68,7 +69,7 @@ class TervezettKoltseg(EszkozEntitas, SensorEntity):
         return {"igeny_kwh": i["igeny_kwh"], "soc": i["soc"],
                 **{k: i[k] for k in ("homerseklet", "cel_c", "legionella_ciklus") if k in i}, "atlag_ar": t.atlag_ar, "most_inditva_ft": t.most_koltseg_ft,
                 "megtakaritas_ft": meg, "hiany_kwh": t.hiany_kwh,
-                "negyedek": [x.strftime("%H:%M") for x in t.negyedek]}
+                "negyedek": [_tz(x).strftime("%H:%M") for x in t.negyedek]}
 
 
 class Miert(EszkozEntitas, SensorEntity):

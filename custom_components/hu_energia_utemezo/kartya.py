@@ -32,6 +32,7 @@ async def kartya_regisztral(hass: HomeAssistant) -> None:
     await hass.http.async_register_static_paths([StaticPathConfig(STATIC_URL, str(MAPPA), cache_headers=False)])
     verzio = await hass.async_add_executor_job(lambda: (MAPPA / KARTYA).stat().st_mtime_ns)
     url = f"{STATIC_URL}/{KARTYA}?v={verzio}"
+    hass.data[DOMAIN]["kartya_url"] = url
     frontend.add_extra_js_url(hass, url)
 
     async def _eroforras(_esemeny: Any = None) -> None:
@@ -41,6 +42,13 @@ async def kartya_regisztral(hass: HomeAssistant) -> None:
         hass.async_create_task(_eroforras())
     else:
         hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _eroforras)
+
+
+async def kartya_ujra(hass: HomeAssistant) -> None:
+    """0.4.6: ütemező felvételekor (futó HA mellett) az erőforrást újra felveszi, ha közben egy eltávolítás törölte."""
+    url = hass.data.get(DOMAIN, {}).get("kartya_url")
+    if url and hass.is_running:
+        await _lovelace_eroforras(hass, url)
 
 
 async def kartya_eltavolit(hass: HomeAssistant) -> None:

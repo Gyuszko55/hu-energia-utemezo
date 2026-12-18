@@ -150,7 +150,9 @@ def tervez(arak: list[Ar], most: datetime, eszkozok: list[Eszkoz], *, korlat_kw:
 
     tobblet_maradt = max(tobblet_kw, 0.0)
     ki: list[Terv] = []
-    rend = sorted(eszkozok, key=lambda e: (not e.azonnal, not e.most_kell, e.hatarido or datetime.max, e.elsobbseg, e.azon))
+    # határidő nélkül hátra; az időbélyeggel időzónás és időzóna nélküli határidő is összevethető (0.4.6)
+    rend = sorted(eszkozok, key=lambda e: (not e.azonnal, not e.most_kell, e.hatarido is None,
+                                           e.hatarido.timestamp() if e.hatarido else 0.0, e.elsobbseg, e.azon))
     for e in rend:
         terv = Terv(e.azon)
         n = negyed_szam(e.igeny_kwh, e.kw)
