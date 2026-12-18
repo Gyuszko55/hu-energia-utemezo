@@ -106,3 +106,36 @@ def test_sikertelen_bekapcsolas_figyelmeztet_es_nem_kezi(caplog):
     a = k.allapot["s"]
     assert not a.sajat and not a.felulirva and "nem sikerült" in i["miert"]
     assert sum("nem jelzett vissza" in r.message for r in caplog.records) == 1
+
+
+def test_kezi_kikapcsolas_rogton_a_bekapcsolas_utan_kozbenyulas():
+    # 0.4.4: a parancs után visszaolvassa a kapcsolót – ha már „be”, a későbbi „ki” kézi közbenyúlás, nem sikertelen parancs
+    allapot = {"switch.t": St("off")}
+    k = koord({"kapcsolo": "switch.t", "teljesitmeny_kw": 2.0}, allapot, {"s": True})
+    k.allapot["s"] = Allapot()
+
+    async def hiv(dom, szolg, adat, blocking=False):
+        k.hass.hivasok.append((dom, szolg, adat.get("value")))
+        allapot["switch.t"] = St("on" if szolg == "turn_on" else "off")  # a kapcsoló azonnal visszajelez
+
+    k.hass.services.async_call = hiv
+    terv = Terv("s", [MOST], most=True, ok="legolcsobb", kw_negyed=[2.0])
+    fut(k, terv)
+    assert k.hass.hivasok == [("switch", "turn_on", None)] and k.allapot["s"].latta_be
+    allapot["switch.t"] = St("off")  # a felhasználó fél perc múlva kikapcsolja
+    k.hass.hivasok.clear()
+    fut(k, terv)
+    a = k.allapot["s"]
+    assert a.felulirva and not a.sajat and a.uzenet is None and k.hass.hivasok == []
+
+
+def test_lassan_visszajelzo_kapcsolo_tovabbra_is_turelmet_kap():
+    allapot = {"switch.t": St("off")}  # a parancs után még „ki”-t mutat
+    k = koord({"kapcsolo": "switch.t", "teljesitmeny_kw": 2.0}, allapot, {"s": True})
+    k.allapot["s"] = Allapot()
+    terv = Terv("s", [MOST], most=True, ok="legolcsobb", kw_negyed=[2.0])
+    fut(k, terv)
+    assert not k.allapot["s"].latta_be
+    fut(k, terv)
+    a = k.allapot["s"]
+    assert a.sajat and not a.felulirva and a.uzenet == "turelem"

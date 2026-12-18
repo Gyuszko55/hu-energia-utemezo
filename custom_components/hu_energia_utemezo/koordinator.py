@@ -181,7 +181,10 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
             eszk.append(Eszkoz(sid, sub.title, tipus, float(d.get(CONF_KW) or 0), igeny, hatarido=hat,
                                darabolhato=bool(d.get(CONF_DARABOLHATO, tipus != "fogyaszto")),
                                azonnal=self.azonnal.get(sid, False),
-                               min_kw=MIN_TOLTO_KW if tipus == "auto" else None, most_kell=kell, most_tilos=tilos))
+                               min_kw=MIN_TOLTO_KW if tipus == "auto" else None, most_kell=kell, most_tilos=tilos,
+                               # a mért többletből a saját, most menő eszköz fogyasztása már hiányzik: visszakapja
+                               most_megy_kw=self._kw_most.get(sid, float(d.get(CONF_KW) or 0))
+                               if a.sajat and self.vezerles.get(sid) else 0.0))
         tervek = {t.azon: t for t in tervez(arak, most, eszk, korlat_kw=korlat, alap_kw=float(b.get(CONF_ALAP_KW) or 0),
                                              most_haz_kw=haz_kw, tobblet_kw=tobblet_kw,
                                              tobblet_ar=None if tobblet_ar is None else float(tobblet_ar),
@@ -293,6 +296,9 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     await self.hass.services.async_call(dom, "press", {"entity_id": eid}, blocking=True)
                 if aram and parancs != "be" and a.sajat and terv.most:  # menet közben: követi a korlát szerinti áramot
                     await self._aram(aram, kw_most, False)
+            if parancs == "be" and self._kapcsolo(sid)[1]:
+                # a kapcsoló már a parancs után visszajelzett: innentől a „ki” kézi közbenyúlás, nem sikertelen parancs
+                a.latta_be = True
             if parancs:
                 _LOGGER.info("%s: %s (%s)", i["nev"], parancs, eid)
         except Exception:  # noqa: BLE001 – egy eszköz hibája nem állítja meg a többit
