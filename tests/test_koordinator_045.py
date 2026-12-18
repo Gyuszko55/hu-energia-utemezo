@@ -47,7 +47,7 @@ def arak(n=40):
 
 
 def frissit(k):
-    with patch.object(K.dt_util, "now", return_value=MOST):
+    with patch.object(K.dt_util, "utcnow", return_value=dt_util.as_utc(MOST)):
         return asyncio.run(k._async_update_data())
 
 
@@ -105,7 +105,7 @@ def test_vetel_bekotve():
     allapot = {"sensor.ar": ar, "sensor.tobblet": St(0, unit_of_measurement="kW", betap_ar=10.0),
                "sensor.vetel": St(1000, unit_of_measurement="W")}
     k = koord(fo, {"a": es}, allapot, vezerles={"a": True})
-    k.allapot["a"] = Allapot(sajat=True, latta_be=True, valtas=datetime(2026, 12, 17, 11, 0), valtas_be=True)
+    k.allapot["a"] = Allapot(sajat=True, latta_be=True, valtas=dt_util.as_utc(MOST - timedelta(hours=1)), valtas_be=True)
     allapot["switch.a"] = St("on")
     assert frissit(k)["eszkozok"]["a"]["terv"].most  # 2 kW a napból: bent marad
     allapot["sensor.vetel"] = St(3500, unit_of_measurement="W")

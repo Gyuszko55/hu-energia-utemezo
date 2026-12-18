@@ -48,9 +48,15 @@ def _kw(hass: HomeAssistant, eid: str | None) -> float | None:
     return v / 1000 if egys == "w" else v * 1000 if egys == "mw" else v
 
 
-def helyi(t: datetime) -> datetime:
-    """Helyi idő, időzóna nélkül – a tervező így számol (negyedóra-határok, határidő)."""
-    return dt_util.as_local(t).replace(tzinfo=None)
+def utc(t: datetime) -> datetime:
+    """0.4.6: a tervező UTC-ben számol (időzónás), így óraátállításkor sem ugrik az idő (futásidő, minimális idők,
+    a határidőig hátralévő negyedórák). Időzóna nélküli időt helyinek vesz (a 0.4.6 előtti mentett állapot ilyen)."""
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=dt_util.get_default_time_zone())
+    return dt_util.as_utc(t)
+
+
+_IDOK = ("ciklus", "fut_ig", "legionella", "valtas")
 
 
 class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -68,6 +74,10 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def betolt(self) -> None:
         d = await self._tar.async_load() or {}
         self.allapot = {sid: Allapot.betolt(a) for sid, a in (d.get("allapot") or {}).items()}
+        for a in self.allapot.values():  # 0.4.6 előtti mentés: helyi, időzóna nélküli idők → UTC
+            for k in _IDOK:
+                if (t := getattr(a, k)) is not None:
+                    setattr(a, k, utc(t))
 
     def _adat(self) -> dict[str, Any]:
         return {"allapot": {sid: a.adat() for sid, a in self.allapot.items()}}
@@ -108,14 +118,16 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
         ki = []
         for p in s.attributes.get("pontok") or []:
             try:
-                t = dt_util.parse_datetime(p["t"])
-                ki.append(Ar(helyi(t), None if p.get("ar") is None else float(p["ar"])))
-            except (KeyError, TypeError, ValueError):
+                t = dt_util.parse_datetime(str(p["t"]))
+                if t is None:
+                    continue  # értelmezhetetlen időpont: kihagyja
+                ki.append(Ar(utc(t), None if p.get("ar") is None else float(p["ar"])))
+            except (KeyError, TypeError, ValueError, AttributeError):
                 continue
         return ki, s.attributes.get("forras")
 
     async def _async_update_data(self) -> dict[str, Any]:
-        most = helyi(dt_util.now())
+        most = dt_util.utcnow()
         arak, forras = self.arak()
         b = self.beall
         tobblet_kw = max(_kw(self.hass, b.get(CONF_TOBBLET)) or 0.0, 0.0)
@@ -169,7 +181,7 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
             hat = None
             if d.get(CONF_HATARIDO):
                 o, p, *_ = (int(x) for x in str(d[CONF_HATARIDO]).split(":"))
-                hat = kovetkezo_hatarido(most, o, p)
+                hat = utc(kovetkezo_hatarido(dt_util.as_local(most), o, p))  # a napi határidő helyi idő
             igeny = igeny_kwh(tipus, soc=soc, cel_soc=d.get(CONF_CEL_SOC), kapacitas=d.get(CONF_KAPACITAS),
                               fix_kwh=d.get(CONF_KWH), hatasfok=HATASFOK.get(tipus, 1.0))
             a = self.allapot.setdefault(sid, Allapot())
@@ -228,8 +240,9 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
             i["terv"] = terv
             i["miert"] = (f"{i['nev']}: nincs {'hőmérő' if i['tipus'] == 'bojler' else 'töltöttség-adat'} és fix igény – nem tervez."
                           if terv.ok == "nincs_soc"
-                          else f"{i['nev']}: fut {a.fut_ig.strftime('%H:%M')}-ig (egyben, nem szakítja meg)." if terv.ok == "fut"
-                          else indoklas(terv, i["nev"], i["hatarido"]))
+                          else f"{i['nev']}: fut {dt_util.as_local(a.fut_ig).strftime('%H:%M')}-ig (egyben, nem szakítja meg)."
+                          if terv.ok == "fut"
+                          else indoklas(terv, i["nev"], i["hatarido"], dt_util.get_default_time_zone()))
             if i["tipus"] == "bojler" and i.get("homerseklet") is not None:
                 if terv.ok == "nincs_igeny":
                     i["miert"] = f"{i['nev']}: a víz {i['homerseklet']:.0f} °C – most nem kell fűteni (cél {i['cel_c']:.0f} °C)."
@@ -368,15 +381,21 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """A `terv` szolgáltatás válasza: a teljes terv, negyedórákkal."""
         d = self.data or {}
         eszk = {}
-        for i in (d.get("eszkozok") or {}).values():
+        nevek: dict[str, str] = {}  # 0.4.6: azonos nevű eszközök (régi beállítás) nem írják felül egymást
+        for sid, i in (d.get("eszkozok") or {}).items():
+            nev, n = i["nev"], 2
+            while nev in eszk:
+                nev, n = f"{i['nev']} ({n})", n + 1
+            nevek[sid] = nev
             t: Terv = i["terv"]
-            eszk[i["nev"]] = {k: v for k, v in asdict(t).items() if k not in ("azon", "negyedek", "kw_negyed")} | {
+            eszk[nev] = {k: v for k, v in asdict(t).items() if k not in ("azon", "negyedek", "kw_negyed")} | {
                 "tipus": i["tipus"], "igeny_kwh": i["igeny_kwh"], "soc": i["soc"],
                 **{k: i[k] for k in ("homerseklet", "cel_c", "legionella_ciklus", "legionella_utoljara") if k in i},
-                "hatarido": i["hatarido"].isoformat() if i["hatarido"] else None,
-                "kezdes": t.kezdes.isoformat() if t.kezdes else None, "vege": t.vege.isoformat() if t.vege else None,
-                "negyedek": [x.strftime("%m-%d %H:%M") for x in t.negyedek], "kw_negyed": t.kw_negyed, "miert": i["miert"],
+                "hatarido": dt_util.as_local(i["hatarido"]).isoformat() if i["hatarido"] else None,
+                "kezdes": dt_util.as_local(t.kezdes).isoformat() if t.kezdes else None,
+                "vege": dt_util.as_local(t.vege).isoformat() if t.vege else None,
+                "negyedek": [dt_util.as_local(x).strftime("%m-%d %H:%M") for x in t.negyedek], "kw_negyed": t.kw_negyed, "miert": i["miert"],
                 **({"akku_mod": i["akku_mod"], "akku_miert": i["akku_miert"]} if "akku_mod" in i else {}),
             }
-        return {"vezerles": {i["nev"]: i.get("vezerles", False) for i in (d.get("eszkozok") or {}).values()}, "korlat_kw": d.get("korlat_kw"), "haz_kw": d.get("haz_kw"),
+        return {"vezerles": {nevek[sid]: i.get("vezerles", False) for sid, i in (d.get("eszkozok") or {}).items()}, "korlat_kw": d.get("korlat_kw"), "haz_kw": d.get("haz_kw"),
                 "tobblet_kw": d.get("tobblet_kw"), "arforras": d.get("forras"), "eszkozok": eszk}
