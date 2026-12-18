@@ -52,12 +52,11 @@ A kártya magától csak két dolgot számol: W → kW átváltást, és a Szám
 
 ## Telepítés
 
-1. Másold a `haz-es-rezsi-kartya.js` fájlt a Home Assistant `config/www/haz-es-rezsi/` mappájába. Ha fotót is szeretnél a vonalas házrajz helyett, a `haz.jpg`-t is (fiktív ház, nem valódi).
-2. *Beállítások → Irányítópultok → jobb felső menü → Erőforrások → Erőforrás hozzáadása*:
-   URL: `/local/haz-es-rezsi/haz-es-rezsi-kartya.js`, típus: *JavaScript modul*.
-3. Frissítsd a böngészőt, majd egy irányítópulton: *Szerkesztés → Kártya hozzáadása → Ház és rezsi*.
+Az **Energia-ütemező integrációval együtt települ** (0.4.0 óta): HACS-letöltés és újraindítás után a kártya magától betöltődik, külön fájlt másolni vagy erőforrást felvenni nem kell. Egy irányítópulton: *Szerkesztés → Kártya hozzáadása → Ház és rezsi*.
 
-Frissítéskor cseréld a fájlt, és az erőforrás URL-jének végére írj új számot (például `?v=2`), hogy a böngésző ne a régit töltse be.
+A mellékelt fotó (fiktív ház) útvonala: `/hu_energia_utemezo/haz.jpg`.
+
+Ha korábban kézzel telepítetted (`/local/haz-es-rezsi/...` erőforrás), azt az erőforrást töröld (*Beállítások → Irányítópultok → Erőforrások*), hogy ne töltődjön be két példány.
 
 ## Beállítás
 
@@ -75,7 +74,7 @@ napelem: sensor.napelem_teljesitmeny
 akku_soc: sensor.akku_toltottseg
 tarifa_ajanlo: sensor.otthon_tarifa_ajanlo_12_honap
 argorbe: sensor.otthon_villany_argorbe
-kep: /local/haz-es-rezsi/haz.jpg
+kep: /hu_energia_utemezo/haz.jpg
 teljes: true                            # önálló irányítópulton (panel nézet)
 ```
 
@@ -100,6 +99,7 @@ A régi típusnév (`custom:energia-kozpont-kartya`) is működik.
 
 ## Változások
 
+- **1.8.0** (2026-12-18, Energia-ütemező 0.4.0) – az integrációval települ; eszköz felvétele és módosítása a tervezőből, saját beviteli mezőkkel.
 - **1.6.0** (2026-12-18) – tervező az Energia-ütemezőhöz: idővonal árral, eszközönkénti tervvel és korláttal, Azonnal és Vezérlés gomb.
 - **1.5.0** (2026-12-18) – vizuális szerkesztő; új típusnév `haz-es-rezsi-kartya` (a régi is marad); a csempék és fülek új nevei.
 - **1.4** – működik HC Thermostat nélkül is: bármely termosztát és a Rezsikövető gázfiókja.
@@ -109,4 +109,4 @@ A régi típusnév (`custom:energia-kozpont-kartya`) is működik.
 
 ## English
 
-A Home Assistant card (Hungarian UI) that puts the Energy scheduler, the Rezsikövető utility-bill integration and your thermostats on one screen: **Működés** (what the house is doing) and **Költségek** (what it costs). Install: copy `haz-es-rezsi-kartya.js` (and optionally `haz.jpg`, a fictional house) to `config/www/haz-es-rezsi/`, add `/local/haz-es-rezsi/haz-es-rezsi-kartya.js` as a *JavaScript module* resource, then add the card *Ház és rezsi*. Tapping the scheduled-devices tile opens a planner for the Energy scheduler: a 24-hour timeline with quarter-hour prices, each device's planned run and deadline, total planned power against the breaker limit, and Immediately / Control switches. It has a visual editor; every option is optional.
+A Home Assistant card (Hungarian UI) that puts the Energy scheduler, the Rezsikövető utility-bill integration and your thermostats on one screen: **Működés** (what the house is doing) and **Költségek** (what it costs). It is installed and loaded by the Energy scheduler integration (0.4.0+), no manual resource needed: add the card *Ház és rezsi*. The bundled picture (a fictional house) is at `/hu_energia_utemezo/haz.jpg`. Tapping the scheduled-devices tile opens a planner (with forms to add or edit scheduled devices) for the Energy scheduler: a 24-hour timeline with quarter-hour prices, each device's planned run and deadline, total planned power against the breaker limit, and Immediately / Control switches. It has a visual editor; every option is optional.

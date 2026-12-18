@@ -1,10 +1,13 @@
 # Változásnapló
 
-## Kártya – 2026-12-18
+## 0.4.0 – 2026-12-18
 
-Kártya 1.6.0: **tervező** az Energia-ütemezőhöz (a Legolcsóbb fogyasztási időpontok / Okos autótöltés csempén): 24 órás idővonal negyedórás árral, eszközönkénti tervvel, határidővel és a korláttal; Azonnal és Vezérlés gomb eszközönként.
+Egy telepítés: az integráció hozza és betölti a **Ház és rezsi** irányítópult-kártyát.
 
-Nem integráció-kiadás: a tárolóba került a **Ház és rezsi** irányítópult-kártya (`kartya/`, 1.5.0) vizuális szerkesztővel. Kézzel telepíthető, lásd [kartya/README.md](kartya/README.md).
+- A kártya (`custom:haz-es-rezsi-kartya`, 1.8.0) az integráció `frontend/` mappájából töltődik be minden oldalon, és Lovelace-erőforrásként is felkerül (a mobilalkalmazás miatt); kézi fájlmásolás és erőforrás-felvétel nem kell. A mellékelt fotó: `/hu_energia_utemezo/haz.jpg`.
+- **Tervező**: 24 órás idővonal negyedórás árral, eszközönkénti tervvel, határidővel és a korláttal; Azonnal és Vezérlés gomb eszközönként.
+- **Eszköz felvétele és módosítása** a kártyából: az integráció saját űrlapja, a kártya stílusú mezőkkel (típuskártyák, léptetős számmezők, 24 órás idő, entitás-kereső). Csak rendszergazdának.
+- Ha a kártyát korábban kézzel telepítetted (`/local/...` erőforrás), azt az erőforrást töröld.
 
 ## 0.3.0 – 2026-12-17
 

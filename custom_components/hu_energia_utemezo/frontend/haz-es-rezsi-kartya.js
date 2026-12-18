@@ -5,6 +5,7 @@
  * D − mostani tarifa különbség, „Eddig” fix díjas fiókok nélkül (összeadás), fix díj neve az időszak hosszából.
  *
  * Minden beállítás elhagyható; a kártyaszerkesztőben (vizuális szerkesztő) is megadható.
+ * Az Energia-ütemező integráció hozza és tölti be (0.4.0 óta): külön erőforrást nem kell felvenni.
  *
  * type: custom:haz-es-rezsi-kartya
  * haztartas: Otthon                      # a Rezsikövető háztartás neve (üresen az első)
@@ -20,10 +21,10 @@
  * tarifa_ajanlo: sensor.x_tarifa_ajanlo_12_honap
  * d_kulonbseg: sensor.x_d_arszabassal_kulonbseg_12_honap
  * argorbe: sensor.x_argorbe              # 1.3: a felugró ablak ár-grafikonjához (Rezsikövető Árgörbe, pontok)
- * kep: /local/haz-es-rezsi/haz.jpg        # fotó a házrajz helyett (nem kötelező)
+ * kep: /hu_energia_utemezo/haz.jpg       # fotó a házrajz helyett (nem kötelező)
  * teljes: true                          # önálló dashboard (panel nézet): teljes magasság, középre igazítva
  */
-const VERZIO = "1.6.0";
+const VERZIO = "1.8.0";
 const FRISSITES_MS = 5 * 60 * 1000;
 
 const ft = (v) => (v === null || v === undefined || isNaN(v) ? "–" : Math.round(Number(v)).toLocaleString("hu-HU") + " Ft");
@@ -143,9 +144,12 @@ const SZERK = {
   tarifa_ajanlo: ["Tarifa-ajánló (12 hónap)", "Rezsikövető szenzor"],
   d_kulonbseg: ["D árszabással különbség", "Rezsikövető szenzor; a tarifa-ajánló híján"],
   argorbe: ["Árgörbe", "Rezsikövető árgörbe szenzor (a felugró ablak ár-grafikonjához)"],
-  kep: ["Kép a házrajz helyett", "Pl. /local/haz-es-rezsi/haz.jpg; üresen vonalas házrajz"],
+  kep: ["Kép a házrajz helyett", "A mellékelt fotó: /hu_energia_utemezo/haz.jpg; üresen vonalas házrajz"],
   teljes: ["Teljes oldal", "Önálló vezérlőpulthoz (panel nézet): teljes magasság, középre igazítva"],
 };
+const TIKON = { auto: "mdi:car-electric", akku: "mdi:home-battery", fogyaszto: "mdi:washing-machine", bojler: "mdi:water-boiler" };
+const UCSOP = [["Alapadatok", ["nev", "tipus", "teljesitmeny_kw", "hatarido", "darabolhato"]], ["Igény", ["soc_entitas", "kapacitas_kwh", "cel_soc", "min_soc", "igeny_kwh"]],
+  ["Víz", ["homero", "liter", "cel_c", "hiszterezis", "legionella", "legionella_c", "cop"]], ["Vezérlés", ["kapcsolo"]]];
 const KOZMU = { villany: "villany", gaz: "gáz", viz: "víz", hulladek: "szemét", tavkozles: "távközlés", tavho: "távhő", csatorna: "csatorna" };
 
 class EnergiaKozpontKartya extends HTMLElement {
@@ -193,11 +197,11 @@ class EnergiaKozpontKartya extends HTMLElement {
       this._ido = setInterval(() => this._betolt(), FRISSITES_MS);
     }
     const kulcs = this._figyelt().map((e) => { const s = hass.states[e]; return s ? s.state + "|" + s.last_updated : "-"; }).join(";");
-    if (kulcs !== this._kulcs) { this._kulcs = kulcs; this._rajzol(); }
+    if (kulcs !== this._kulcs && !this._urlap?.flow) { this._kulcs = kulcs; this._rajzol(); }
   }
 
   connectedCallback() {
-    if (!this._escF) { this._escF = (ev) => { if (ev.key === "Escape" && this._nyitott) { this._nyitott = null; this._rajzol(); } }; }
+    if (!this._escF) { this._escF = (ev) => { if (ev.key === "Escape" && this._nyitott) { this._urlapMegse(true); this._nyitott = null; this._rajzol(); } }; }
     window.addEventListener("keydown", this._escF);
     if (!this._ro) {
       this._ro = new ResizeObserver(() => { const k = this.clientWidth < 620; if (k !== this._keskeny) { this._keskeny = k; this._rajzol(); } });
@@ -214,8 +218,9 @@ class EnergiaKozpontKartya extends HTMLElement {
   }
 
   /* 1.6: a tervező az ütemezett eszközök csempéjén nyílik (autótöltésen csak, ha van autótöltő) */
-  _tervezoKell(k) {
+  _tervezoKell(k, urlap = false) {
     const e = Object.values(this._utem?.eszkozok || {});
+    if (urlap && this._utem && ["auto", "fogyasztas"].includes(k)) return true;
     return k === "auto" ? e.some((x) => x.tipus === "auto") : k === "fogyasztas" ? e.length > 0 : false;
   }
   /* 1.6: az ütemező kapcsolói (Azonnal, Vezérlés) eszközönként */
@@ -256,8 +261,179 @@ class EnergiaKozpontKartya extends HTMLElement {
     this._haz = hh.find((h) => h.nev === this._c.haztartas) || hh[0] || null;
     this._utem = utem?.utemezok ? Object.values(utem.utemezok)[0] : null;
     this._frissitve = new Date();
+    if (this._utem && this._hass.user?.is_admin) this._alokBetolt();
+    if (!this._urlap?.flow) this._rajzol();
+  }
+
+  /* --- 1.7: eszköz felvétele / módosítása az Energia-ütemező saját űrlapjával (config subentry flow) ------------ */
+  async _alokBetolt() {
+    try {
+      if (!this._utemEntry) this._utemEntry = (await this._hass.callApi("GET", "config/config_entries/entry?domain=hu_energia_utemezo"))?.[0]?.entry_id || null;
+      if (!this._utemEntry) return;
+      const l = await this._hass.callWS({ type: "config_entries/subentries/list", entry_id: this._utemEntry });
+      this._alok = Object.fromEntries((l || []).filter((x) => x.subentry_type === "eszkoz").map((x) => [x.title, x.subentry_id]));
+    } catch (e) { this._alok = this._alok || {}; }
+  }
+  async _urlapForditas() {
+    if (this._ford) return;
+    const H = this._hass, nyelv = H.language || "hu", ford = {};
+    for (const category of ["config_subentries", "selector"]) {
+      try { Object.assign(ford, (await H.callWS({ type: "frontend/get_translations", language: nyelv, category, integration: ["hu_energia_utemezo"] }))?.resources || {}); } catch (e) { /* címkék nélkül is megy */ }
+    }
+    this._ford = ford;
+  }
+  _f(kulcs, alap) { return this._ford?.[`component.hu_energia_utemezo.${kulcs}`] ?? alap; }
+  async _urlapIndit(mod) {
+    this._urlap = { tolt: true, mod }; this._rajzol();
+    try {
+      await Promise.all([this._urlapForditas(), this._utemEntry ? null : this._alokBetolt()]);
+      if (!this._utemEntry) throw new Error("Nem találom az Energia-ütemező integrációt");
+      const body = { handler: [this._utemEntry, "eszkoz"], show_advanced_options: false };
+      if (mod) Object.assign(body, { source: "reconfigure", subentry_id: mod });
+      this._urlapLepes(await this._hass.callApi("POST", "config/config_entries/subentries/flow", body), mod);
+    } catch (e) { this._urlap = { hiba: e?.body?.message || e?.message || String(e) }; this._rajzol(); }
+  }
+  _urlapLepes(v, mod) {
+    if (v.type === "form") {
+      const data = {};
+      (v.data_schema || []).forEach((x) => { const sv = x.description?.suggested_value; if (sv !== undefined && sv !== null) data[x.name] = sv; else if (x.default !== undefined) data[x.name] = x.default; });
+      this._urlap = { flow: v.flow_id, lepes: v.step_id, schema: v.data_schema || [], data, hibak: v.errors || {}, hely: v.description_placeholders || {}, mod };
+    } else {
+      const ok = v.type === "create_entry" || v.reason === "reconfigure_successful";
+      this._urlap = { kesz: ok ? (v.type === "create_entry" ? "Az eszköz felvéve." : "Elmentve.") : this._f(`config_subentries.eszkoz.abort.${v.reason}`, `Megszakítva: ${v.reason}`), ok };
+      if (ok) { this._utemEntry = this._utemEntry; setTimeout(() => this._betolt(), 2500); }
+    }
     this._rajzol();
   }
+  async _urlapKuld() {
+    const u = this._urlap; if (!u?.flow || u.kuld) return;
+    const hianyzo = u.schema.filter((x) => x.required && (u.data[x.name] === undefined || u.data[x.name] === ""));
+    if (hianyzo.length) { u.hibak = Object.fromEntries(hianyzo.map((x) => [x.name, "kotelezo"])); this._rajzol(); return; }
+    const adat = Object.fromEntries(Object.entries(u.data).filter(([, v]) => v !== "" && v !== undefined && v !== null));
+    u.kuld = true; this._rajzol();
+    try { this._urlapLepes(await this._hass.callApi("POST", `config/config_entries/subentries/flow/${u.flow}`, adat), u.mod); }
+    catch (e) { u.kuld = false; u.hiba = e?.body?.message || e?.message || String(e); this._rajzol(); }
+  }
+  _urlapMegse(csend) {
+    const u = this._urlap; if (!u) return;
+    if (u.flow) this._hass.callApi("DELETE", `config/config_entries/subentries/flow/${u.flow}`).catch(() => {});
+    this._urlap = null;
+    if (!csend) this._rajzol();
+  }
+  _urlapHtml() {
+    const u = this._urlap;
+    if (u.tolt) return `<div class="p-sor"><div class="p-c">Űrlap betöltése…</div></div>`;
+    if (u.hiba && !u.flow) return `<div class="p-sor"><div class="p-c">Nem sikerült megnyitni az űrlapot<div class="p-al">${esc(u.hiba)}</div></div></div>
+      <div class="p-gombok"><button class="kapcs" data-urlap-vissza><ha-icon icon="mdi:arrow-left"></ha-icon><span><b>Vissza a tervhez</b></span></button></div>`;
+    if (u.kesz) return `<div class="p-sor"><div class="p-c">${esc(u.kesz)}${u.ok ? '<div class="p-al">A terv pár másodperc múlva frissül.</div>' : ""}</div></div>
+      <div class="p-gombok"><button class="kapcs be" data-urlap-vissza><ha-icon icon="mdi:check"></ha-icon><span><b>Vissza a tervhez</b></span></button></div>`;
+    const lepes = `config_subentries.eszkoz.step.${u.lepes}`;
+    let leiras = this._f(`${lepes}.description`, "");
+    Object.entries(u.hely || {}).forEach(([k, v]) => { leiras = leiras.split(`{${k}}`).join(v); });
+    return `${leiras ? `<div class="p-leiras">${esc(leiras)}</div>` : ""}
+      ${u.hiba ? `<div class="p-nincs">${esc(u.hiba)}</div>` : ""}
+      <div class="urlap-hely">${this._mezokHtml()}</div>
+      <div class="p-gombok"><button class="kapcs" data-urlap-megse><ha-icon icon="mdi:close"></ha-icon><span><b>Mégse</b></span></button>
+        <button class="kapcs be" data-urlap-kuld ${u.kuld ? "disabled" : ""}><ha-icon icon="${u.lepes === "user" ? "mdi:arrow-right" : "mdi:content-save-outline"}"></ha-icon><span><b>${u.kuld ? "Küldés…" : u.lepes === "user" ? "Tovább" : "Mentés"}</b></span></button></div>`;
+  }
+  _urlapCim() {
+    const u = this._urlap; if (!u) return null;
+    if (!u.lepes) return u.mod ? "Eszköz módosítása" : "Új ütemezett eszköz";
+    let c = this._f(`config_subentries.eszkoz.step.${u.lepes}.title`, u.mod ? "Eszköz módosítása" : "Új ütemezett eszköz");
+    Object.entries(u.hely || {}).forEach(([k, v]) => { c = c.split(`{${k}}`).join(v); });
+    return u.mod && u.lepes === "user" ? "Eszköz módosítása" : c;
+  }
+  /* 1.8: saját beviteli mezők a flow sémájából (szöveg, típuskártyák, szám léptetővel, idő, kapcsoló, entitás-kereső) */
+  _mezokHtml() {
+    const u = this._urlap, lepes = `config_subentries.eszkoz.step.${u.lepes}`, S = this._hass.states;
+    const mezo = (x) => {
+      const n = x.name, tip = Object.keys(x.selector || { text: {} })[0], sel = x.selector?.[tip] || {}, v = u.data[n];
+      const lab = esc(this._f(`${lepes}.data.${n}`, n)) + (x.required ? '<em>*</em>' : "");
+      const sugo = this._f(`${lepes}.data_description.${n}`, "");
+      const h = u.hibak?.[n] ? (u.hibak[n] === "kotelezo" ? "Kötelező kitölteni" : u.hibak[n] === "ido" ? "Óra:perc formában, pl. 7:00" : this._f(`config_subentries.eszkoz.error.${u.hibak[n]}`, u.hibak[n])) : "";
+      const lab2 = `<div class="mz-c">${lab}</div>`, al = `${sugo ? `<div class="mz-s">${esc(sugo)}</div>` : ""}${h ? `<div class="mz-h">${esc(h)}</div>` : ""}`;
+      if (tip === "select") return `<div class="mz teljes">${lab2}<div class="valaszto">${(sel.options || []).map((o) => { const ov = typeof o === "object" ? o.value : o;
+        return `<button type="button" class="vl ${v === ov ? "be" : ""}" data-mezo="${n}" data-tip="select" data-ertek="${esc(ov)}"><ha-icon icon="${TIKON[ov] || "mdi:circle-outline"}"></ha-icon><span>${esc(sel.translation_key ? this._f(`selector.${sel.translation_key}.options.${ov}`, ov) : (o.label || ov))}</span></button>`; }).join("")}</div>${al}</div>`;
+      if (tip === "boolean") return `<div class="mz teljes"><button type="button" class="kp-sor ${v ? "be" : ""}" data-mezo="${n}" data-tip="boolean" aria-pressed="${!!v}"><span class="mz-c">${lab}${sugo ? `<small>${esc(sugo)}</small>` : ""}</span><span class="csuszka"><i></i></span></button>${h ? `<div class="mz-h">${esc(h)}</div>` : ""}</div>`;
+      if (tip === "number") return `<div class="mz">${lab2}<div class="mz-doboz szamlalo ${h ? "hibas" : ""}"><button type="button" class="lep" data-lep="-1" data-mezo="${n}" aria-label="kevesebb">−</button>
+        <input class="mz-in szam" data-mezo="${n}" data-tip="number" inputmode="decimal" autocomplete="off" data-min="${sel.min ?? ""}" data-max="${sel.max ?? ""}" data-step="${sel.step ?? 1}" value="${v == null ? "" : esc(String(v).replace(".", ","))}" placeholder="–">
+        ${sel.unit_of_measurement ? `<span class="egys">${esc(sel.unit_of_measurement)}</span>` : ""}<button type="button" class="lep" data-lep="1" data-mezo="${n}" aria-label="több">+</button></div>${al}</div>`;
+      if (tip === "time") return `<div class="mz">${lab2}<div class="mz-doboz ${h ? "hibas" : ""}"><ha-icon icon="mdi:clock-outline"></ha-icon><input class="mz-in ido" data-mezo="${n}" data-tip="time" inputmode="numeric" maxlength="5" placeholder="óó:pp" autocomplete="off" value="${esc(String(v || "").slice(0, 5))}"></div>${al}</div>`;
+      if (tip === "entity") { const s0 = v && S[v];
+        return `<div class="mz teljes ent">${lab2}<div class="mz-doboz ${h ? "hibas" : ""}"><ha-icon icon="mdi:magnify"></ha-icon>
+          <input class="mz-in" data-mezo="${n}" data-tip="entity" data-domain="${esc([].concat(sel.domain || []).join(","))}" autocomplete="off" placeholder="Keress névre vagy azonosítóra…" value="${esc(s0 ? s0.attributes.friendly_name || v : v || "")}">
+          <button type="button" class="torol" data-torol="${n}" ${v ? "" : "hidden"} aria-label="törlés"><ha-icon icon="mdi:close-circle"></ha-icon></button></div>
+          <div class="ent-lista" hidden></div><div class="mz-id">${v ? esc(v) + (s0 ? ` · ${esc(s0.state)} ${esc(s0.attributes.unit_of_measurement || "")}` : "") : ""}</div>${al}</div>`; }
+      return `<div class="mz teljes">${lab2}<div class="mz-doboz ${h ? "hibas" : ""}"><input class="mz-in" data-mezo="${n}" data-tip="text" autocomplete="off" value="${esc(v ?? "")}"></div>${al}</div>`;
+    };
+    const sema = u.schema || [];
+    if (sema.length <= 3) return `<div class="mz-racs">${sema.map(mezo).join("")}</div>`;
+    const volt = new Set();
+    const blokkok = UCSOP.map(([cim, nevek]) => { const m = sema.filter((x) => nevek.includes(x.name)); m.forEach((x) => volt.add(x.name)); return [cim, m]; });
+    blokkok.push(["Egyéb", sema.filter((x) => !volt.has(x.name))]);
+    return blokkok.filter(([, m]) => m.length).map(([cim, m]) => `<div class="mz-blokk"><div class="mz-fej">${esc(cim)}</div><div class="mz-racs">${m.map(mezo).join("")}</div></div>`).join("");
+  }
+  _urlapEsemenyek() {
+    const u = this._urlap, R = this.shadowRoot; if (!u?.flow) return;
+    const szam = (t) => { const v = parseFloat(String(t).replace(/\s/g, "").replace(",", ".")); return isNaN(v) ? undefined : v; };
+    const hibaTorol = (n) => { if (u.hibak?.[n]) { delete u.hibak[n]; R.querySelector(`[data-mezo="${n}"]`)?.closest(".mz")?.querySelector(".mz-h")?.remove(); R.querySelector(`[data-mezo="${n}"]`)?.closest(".mz-doboz")?.classList.remove("hibas"); } };
+    R.querySelectorAll('.urlap-hely [data-tip="text"]').forEach((el) => el.addEventListener("input", () => { u.data[el.dataset.mezo] = el.value; hibaTorol(el.dataset.mezo); }));
+    R.querySelectorAll('.urlap-hely [data-tip="number"]').forEach((el) => {
+      el.addEventListener("input", () => { u.data[el.dataset.mezo] = szam(el.value); hibaTorol(el.dataset.mezo); });
+      el.addEventListener("blur", () => { const v = u.data[el.dataset.mezo]; el.value = v == null ? "" : String(v).replace(".", ","); });
+    });
+    R.querySelectorAll(".urlap-hely [data-lep]").forEach((b) => b.addEventListener("click", () => {
+      const inp = b.parentElement.querySelector("input"), n = b.dataset.mezo, st = Number(inp.dataset.step) || 1;
+      const mn = inp.dataset.min === "" ? -Infinity : Number(inp.dataset.min), mx = inp.dataset.max === "" ? Infinity : Number(inp.dataset.max);
+      let v = u.data[n] ?? (Number(b.dataset.lep) > 0 ? mn - st : mx + st); if (!isFinite(v)) v = 0;
+      v = Math.min(mx, Math.max(mn, Math.round((v + Number(b.dataset.lep) * st) / st) * st));
+      v = Number(v.toFixed(3)); u.data[n] = v; inp.value = String(v).replace(".", ","); hibaTorol(n);
+    }));
+    R.querySelectorAll('.urlap-hely [data-tip="time"]').forEach((el) => {
+      const ertelmez = () => { const m = /^(\d{1,2})(?:[:.\s]?(\d{2}))?$/.exec(el.value.trim()); if (!el.value.trim()) return null;
+        if (!m || +m[1] > 23 || +(m[2] || 0) > 59) return undefined; return `${m[1].padStart(2, "0")}:${m[2] || "00"}`; };
+      el.addEventListener("input", () => { const t = ertelmez(); if (t) { u.data[el.dataset.mezo] = `${t}:00`; hibaTorol(el.dataset.mezo); } });
+      el.addEventListener("blur", () => { const t = ertelmez(), n = el.dataset.mezo;
+        if (t === null) delete u.data[n]; else if (t) { el.value = t; u.data[n] = `${t}:00`; }
+        else { u.hibak = { ...(u.hibak || {}), [n]: "ido" }; el.closest(".mz-doboz").classList.add("hibas"); el.value = String(u.data[n] || "").slice(0, 5); } });
+    });
+    R.querySelectorAll('.urlap-hely [data-tip="select"]').forEach((el) => el.addEventListener("click", () => {
+      u.data[el.dataset.mezo] = el.dataset.ertek; hibaTorol(el.dataset.mezo);
+      el.parentElement.querySelectorAll(".vl").forEach((x) => x.classList.toggle("be", x === el));
+    }));
+    R.querySelectorAll('.urlap-hely [data-tip="boolean"]').forEach((el) => el.addEventListener("click", () => {
+      const v = !u.data[el.dataset.mezo]; u.data[el.dataset.mezo] = v; el.classList.toggle("be", v); el.setAttribute("aria-pressed", v);
+    }));
+    const norm = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    R.querySelectorAll('.urlap-hely [data-tip="entity"]').forEach((el) => {
+      const mz = el.closest(".mz"), lista = mz.querySelector(".ent-lista"), n = el.dataset.mezo, dom = el.dataset.domain.split(",").filter(Boolean);
+      const mutat = () => {
+        const S = this._hass.states, sz = norm(el.value).split(/\s+/).filter(Boolean), kivalasztott = S[u.data[n]]?.attributes?.friendly_name;
+        const keres = el.value === kivalasztott ? [] : sz;
+        const t = Object.values(S).filter((s) => (!dom.length || dom.includes(s.entity_id.split(".")[0])) && keres.every((w) => norm(s.attributes.friendly_name).includes(w) || s.entity_id.includes(w)))
+          .sort((a, b) => (a.attributes.friendly_name || a.entity_id).localeCompare(b.attributes.friendly_name || b.entity_id, "hu")).slice(0, 8);
+        lista.innerHTML = t.length ? t.map((s) => `<div class="ent-el ${s.entity_id === u.data[n] ? "be" : ""}" data-eid="${esc(s.entity_id)}"><span>${esc(s.attributes.friendly_name || s.entity_id)}</span><small>${esc(s.entity_id)} · ${esc(s.state)} ${esc(s.attributes.unit_of_measurement || "")}</small></div>`).join("")
+          : '<div class="ent-ures">Nincs találat</div>';
+        lista.hidden = false;
+        requestAnimationFrame(() => lista.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+        lista.querySelectorAll(".ent-el").forEach((x) => x.addEventListener("mousedown", (ev) => {
+          ev.preventDefault(); const e = x.dataset.eid, s = this._hass.states[e];
+          u.data[n] = e; el.value = s?.attributes?.friendly_name || e; lista.hidden = true; hibaTorol(n);
+          mz.querySelector(".mz-id").textContent = `${e}${s ? ` · ${s.state} ${s.attributes.unit_of_measurement || ""}` : ""}`;
+          mz.querySelector(".torol").hidden = false; el.blur();
+        }));
+      };
+      el.addEventListener("focus", () => { el.select(); mutat(); });
+      el.addEventListener("input", mutat);
+      el.addEventListener("blur", () => setTimeout(() => { lista.hidden = true; const s = this._hass.states[u.data[n]]; el.value = u.data[n] ? (s?.attributes?.friendly_name || u.data[n]) : ""; }, 150));
+      el.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); lista.querySelector(".ent-el")?.dispatchEvent(new MouseEvent("mousedown")); } });
+    });
+    R.querySelectorAll(".urlap-hely [data-torol]").forEach((b) => b.addEventListener("click", () => {
+      const n = b.dataset.torol, mz = b.closest(".mz"); delete u.data[n]; mz.querySelector("input").value = ""; mz.querySelector(".mz-id").textContent = ""; b.hidden = true;
+    }));
+    R.querySelector('.urlap-hely [data-tip="text"]')?.focus?.({ preventScroll: true });
+  }
+
 
   /* 1.3: 24 órás előzmény a grafikonokhoz (felugró ablak nyitásakor, 5 percig gyorsítótárban) */
   async _elozmeny(entitasok) {
@@ -434,7 +610,8 @@ class EnergiaKozpontKartya extends HTMLElement {
   _ablak(k) {
     const t = this._csempek?.[k]; if (!t) return "";
     const sorok = this._reszlet(k, t);
-    const html = sorok.map((r) => r.gombok ? `<div class="p-gombok">${r.gombok.map((g) => `<button class="kapcs ${g.on ? "be" : ""}" data-kapcsol="${esc(g.eid)}" aria-pressed="${g.on}">
+    const html = sorok.map((r) => r.gombok ? `<div class="p-gombok">${r.gombok.map((g) => g.urlap ? `<button class="kapcs" data-urlap="${esc(g.urlap)}">
+        <ha-icon icon="${g.ikon}"></ha-icon><span><b>${esc(g.nev)}</b><small>${esc(g.sugo)}</small></span></button>` : `<button class="kapcs ${g.on ? "be" : ""}" data-kapcsol="${esc(g.eid)}" aria-pressed="${g.on}">
         <ha-icon icon="${g.ikon}"></ha-icon><span><b>${esc(g.nev)}: ${g.on ? "be" : "ki"}</b><small>${esc(g.sugo)}</small></span></button>`).join("")}</div>`
       : r.graf !== undefined ? (r.graf ? `<div class="p-graf">${r.graf}${r.jel ? `<div class="p-jel">${r.jel}</div>` : ""}</div>` : `<div class="p-graf ures">${r.ures || "Grafikon betöltése…"}</div>`)
       : r.fej !== undefined
@@ -444,11 +621,11 @@ class EnergiaKozpontKartya extends HTMLElement {
           <div class="p-e ${r.jo ? "jo" : ""} ${r.rossz ? "rossz" : ""}">${esc(r.e ?? "")}${r.ent ? '<ha-icon icon="mdi:chevron-right"></ha-icon>' : ""}</div></div>`).join("");
     return `<div class="hatter" data-bezar></div>
       <div class="p-ablak ${this._c.teljes ? "nagy-p" : ""}" role="dialog" aria-label="${esc(t.cim)}">
-        <div class="p-fej"><div class="ikon kicsi"><ha-icon icon="${this._tervezoKell(k) ? "mdi:chart-timeline" : t.ikon}"></ha-icon></div><span>${this._tervezoKell(k) ? "Tervező · Energia-ütemező" : esc(t.cim)}</span>
+        <div class="p-fej"><div class="ikon kicsi"><ha-icon icon="${this._urlap && this._tervezoKell(k, true) ? (this._urlap.mod ? "mdi:pencil-outline" : "mdi:plus-circle-outline") : this._tervezoKell(k) ? "mdi:chart-timeline" : t.ikon}"></ha-icon></div><span>${this._urlap && this._tervezoKell(k, true) ? esc(this._urlapCim()) : this._tervezoKell(k) ? "Tervező · Energia-ütemező" : esc(t.cim)}</span>
           <button class="x" data-bezar aria-label="Bezárás"><ha-icon icon="mdi:close"></ha-icon></button></div>
-        ${t.halvany ? `<div class="p-nincs">Ez a funkció nálatok most nem működik – lent látszik, mi kellene hozzá.</div>` : ""}
-        <div class="lista">${html || '<div class="p-sor"><div class="p-c">Nincs adat</div></div>'}</div>
-        <div class="p-lab">Frissítve ${this._frissitve ? this._frissitve.toLocaleTimeString("hu-HU", { hour: "2-digit", minute: "2-digit" }) : "–"} · a sorokra koppintva az entitás részletei</div>
+        ${t.halvany && !(this._urlap && this._tervezoKell(k, true)) ? `<div class="p-nincs">Ez a funkció nálatok most nem működik – lent látszik, mi kellene hozzá.</div>` : ""}
+        <div class="lista">${this._urlap && this._tervezoKell(k, true) ? this._urlapHtml() : html || '<div class="p-sor"><div class="p-c">Nincs adat</div></div>'}</div>
+        <div class="p-lab">${this._urlap && this._tervezoKell(k, true) ? "Az Energia-ütemező saját űrlapja – a mentéskor az integráció ellenőrzi az értékeket" : `Frissítve ${this._frissitve ? this._frissitve.toLocaleTimeString("hu-HU", { hour: "2-digit", minute: "2-digit" }) : "–"} · a sorokra koppintva az entitás részletei`}</div>
       </div>`;
   }
 
@@ -464,6 +641,8 @@ class EnergiaKozpontKartya extends HTMLElement {
         const k = this._kapcsolok(n), g = [];
         if (k.azonnal) g.push({ eid: k.azonnal, nev: "Azonnal", ikon: "mdi:play-circle-outline", on: S[k.azonnal]?.state === "on", sugo: "most, a korlátig" });
         if (k.vezerles) g.push({ eid: k.vezerles, nev: "Vezérlés", ikon: "mdi:power-plug-outline", on: S[k.vezerles]?.state === "on", sugo: "valóban kapcsol" });
+        const al = this._hass.user?.is_admin ? this._alok?.[n] : null;
+        if (al) g.push({ urlap: al, nev: "Módosítás", ikon: "mdi:pencil-outline", sugo: "a beállításai" });
         if (g.length) r.push({ gombok: g });
       }
       r.push({ c: "Állapot", e: e.ok === "fut" ? "fut" : e.most ? "most menne" : e.kezdes ? "vár" : "–", jo: e.most || e.ok === "fut" });
@@ -501,11 +680,14 @@ class EnergiaKozpontKartya extends HTMLElement {
         if (u.tobblet_kw) r.push({ c: "Napelem-többlet most", e: `${szam(u.tobblet_kw, 2)} kW` });
         r.push({ c: "Árforrás", e: ARFORRAS[u.arforras] || u.arforras || "–" });
         eszkSorok(sor, true);
+        if (this._hass.user?.is_admin) r.push({ gombok: [{ urlap: "uj", nev: "Eszköz hozzáadása", ikon: "mdi:plus-circle-outline", sugo: "autó, akku, bojler, fogyasztó" }] });
         break;
       }
-      if (k === "fogyasztas") { r.push({ fej: "Mi kellene hozzá" }); r.push({ c: "Energia-ütemező → eszköz hozzáadása", e: "fogyasztó, bojler, akku" }); break; }
+      if (k === "fogyasztas") { r.push({ fej: "Mi kellene hozzá" }); r.push({ c: "Energia-ütemező → eszköz hozzáadása", e: "fogyasztó, bojler, akku" });
+        if (u && this._hass.user?.is_admin) r.push({ gombok: [{ urlap: "uj", nev: "Eszköz hozzáadása", ikon: "mdi:plus-circle-outline", sugo: "autó, akku, bojler, fogyasztó" }] }); break; }
       { const au = eszk.filter(([, e]) => e.tipus === "auto");
         if (au.length) eszkSorok(au);
+        if (!au.length && u && this._hass.user?.is_admin) r.push({ gombok: [{ urlap: "uj", nev: "Eszköz hozzáadása", ikon: "mdi:plus-circle-outline", sugo: "típus: autótöltő" }] });
         else { r.push({ fej: "Mi kellene hozzá" }); r.push({ c: "Autótöltő (kapcsoló vagy áramerősség-szám)", e: "nincs" }); r.push({ c: "Energia-ütemező → eszköz hozzáadása", e: "típus: autó" }); r.push({ c: "Az autó töltöttsége (nem kötelező)", e: "SOC-szenzor" }); }
         r.push({ fej: "Hálózat" }); r.push({ c: "Szabad teljesítmény most", e: this._num("szabad_teljesitmeny") !== null ? `${szam(this._num("szabad_teljesitmeny"), 2)} kW` : "–", ent: c.szabad_teljesitmeny }); }
         break;
@@ -705,13 +887,18 @@ class EnergiaKozpontKartya extends HTMLElement {
     </ha-card>`;
     this.shadowRoot.querySelectorAll("[data-ful]").forEach((b) => b.addEventListener("click", () => { this._fül = b.dataset.ful; this._rajzol(); }));
     this.shadowRoot.querySelectorAll(".csempe[data-k]").forEach((el) => {
-      const nyit = (ev) => { ev.stopPropagation(); this._nyitott = el.dataset.k; this._rajzol();
+      const nyit = (ev) => { ev.stopPropagation(); this._urlapMegse(true); this._nyitott = el.dataset.k; this._rajzol();
         const c = this._c, kell = { futes: [this._futesId()], mero: [c.haz_teljesitmeny], korlat: [c.haz_teljesitmeny] }[this._nyitott];
         if (kell) this._elozmeny(kell); };
       el.addEventListener("click", nyit);
       el.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); nyit(ev); } });
     });
-    this.shadowRoot.querySelectorAll("[data-bezar]").forEach((el) => el.addEventListener("click", () => { this._nyitott = null; this._rajzol(); }));
+    this.shadowRoot.querySelectorAll("[data-bezar]").forEach((el) => el.addEventListener("click", () => { this._urlapMegse(true); this._nyitott = null; this._rajzol(); }));
+    this.shadowRoot.querySelectorAll("[data-urlap]").forEach((el) => el.addEventListener("click", (ev) => { ev.stopPropagation(); this._urlapIndit(el.dataset.urlap === "uj" ? null : el.dataset.urlap); }));
+    this.shadowRoot.querySelector("[data-urlap-megse]")?.addEventListener("click", () => this._urlapMegse());
+    this.shadowRoot.querySelector("[data-urlap-vissza]")?.addEventListener("click", () => { this._urlap = null; this._rajzol(); });
+    this.shadowRoot.querySelector("[data-urlap-kuld]")?.addEventListener("click", () => this._urlapKuld());
+    this._urlapEsemenyek();
     this.shadowRoot.querySelectorAll("[data-kapcsol]").forEach((el) => el.addEventListener("click", async (ev) => {
       ev.stopPropagation(); el.disabled = true;
       try { await this._hass.callService("switch", "toggle", { entity_id: el.dataset.kapcsol }); } catch (e) { /* a következő frissítés úgyis mutatja */ }
@@ -790,6 +977,35 @@ button.ikon{cursor:pointer;padding:0;font:inherit;transition:transform .1s,box-s
 .p-graf{margin:10px 0 4px;padding:8px 6px 4px;border-radius:12px;background:rgba(8,22,44,.6);border:1px solid rgba(46,230,230,.25)}
 .p-graf.ures{font-size:12.5px;color:#9fb8d0;text-align:center;padding:14px}
 .graf{width:100%;height:auto;display:block}.graf .gt{fill:#9fb8d0;font-size:10.5px}.graf .gt.piros{fill:#ff8a65}.graf .racsv{stroke:rgba(207,233,255,.15)}
+.p-leiras{font-size:12.5px;color:#9fb8d0;padding:8px 2px 4px;line-height:1.45}.urlap-hely{padding:4px 0 8px}
+.mz-blokk{margin-top:10px;padding:12px;border-radius:14px;background:rgba(8,22,44,.45);border:1px solid rgba(46,230,230,.16)}
+.mz-fej{font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#8cff6b;margin-bottom:10px}
+.mz-racs{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px 14px}
+.mz{display:flex;flex-direction:column;gap:5px;min-width:0;position:relative}.mz.teljes{grid-column:1/-1}
+.mz-c{font-size:13px;font-weight:600;color:#cfe9ff}.mz-c em{color:#ff8a65;font-style:normal;margin-left:2px}
+.mz-s{font-size:11.5px;color:#9fb8d0;line-height:1.35}.mz-h{font-size:11.5px;color:#ff8a65}.mz-id{font-size:11px;color:#9fb8d0;font-family:ui-monospace,monospace;min-height:0}
+.mz-doboz{display:flex;align-items:center;gap:6px;padding:0 10px;height:44px;border-radius:12px;background:rgba(6,18,38,.85);border:1px solid rgba(207,233,255,.18);transition:border-color .15s,box-shadow .15s}
+.mz-doboz:focus-within{border-color:#2ee6e6;box-shadow:0 0 0 3px rgba(46,230,230,.16)}.mz-doboz.hibas{border-color:#ff8a65}
+.mz-doboz ha-icon{--mdc-icon-size:19px;color:#9fb8d0;flex:none}
+.mz-in{flex:1;min-width:0;height:100%;background:none;border:none;outline:none;color:#fff;font:inherit;font-size:15px;color-scheme:dark}
+.mz-in::placeholder{color:#6f8aa6}
+.mz-in.ido{font-variant-numeric:tabular-nums;font-weight:600;letter-spacing:.04em}.szamlalo{padding:0 4px}.szamlalo .szam{text-align:center;font-variant-numeric:tabular-nums;font-weight:600}
+.lep{flex:none;width:34px;height:34px;border-radius:10px;border:none;background:rgba(46,230,230,.12);color:#2ee6e6;font-size:20px;line-height:1;cursor:pointer}
+.lep:hover{background:rgba(46,230,230,.24)}.egys{font-size:13px;color:#9fb8d0;flex:none}
+.valaszto{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px}
+.vl{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border-radius:14px;border:1px solid rgba(207,233,255,.18);background:rgba(6,18,38,.85);color:#cfe9ff;font:inherit;font-size:12.5px;cursor:pointer;text-align:center}
+.vl ha-icon{--mdc-icon-size:28px;color:#9fb8d0}.vl:hover{border-color:rgba(46,230,230,.5)}
+.vl.be{border-color:#8cff6b;background:rgba(140,255,107,.1);box-shadow:0 0 14px rgba(140,255,107,.18)}.vl.be ha-icon{color:#8cff6b}
+.kp-sor{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:12px;border:1px solid rgba(207,233,255,.18);background:rgba(6,18,38,.85);font:inherit;cursor:pointer;text-align:left}
+.kp-sor .mz-c{display:flex;flex-direction:column;gap:3px}.kp-sor small{font-size:11.5px;font-weight:400;color:#9fb8d0}
+.csuszka{flex:none;width:44px;height:24px;border-radius:12px;background:rgba(207,233,255,.18);position:relative;transition:background .15s}
+.csuszka i{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#cfe9ff;transition:left .15s}
+.kp-sor.be .csuszka{background:#8cff6b}.kp-sor.be .csuszka i{left:23px;background:#06162b}
+.torol[hidden]{display:none}.torol{flex:none;border:none;background:none;padding:0;cursor:pointer;display:flex}.torol ha-icon{color:#9fb8d0}
+.ent-lista{position:absolute;left:0;right:0;top:72px;z-index:5;max-height:260px;overflow:auto;border-radius:12px;background:#0a1d38;border:1px solid rgba(46,230,230,.4);box-shadow:0 12px 30px rgba(0,0,0,.5)}
+.ent-el{padding:8px 12px;cursor:pointer;display:flex;flex-direction:column;gap:2px;border-bottom:1px solid rgba(207,233,255,.06)}
+.ent-el span{font-size:14px;color:#fff}.ent-el small{font-size:11px;color:#9fb8d0;font-family:ui-monospace,monospace}
+.ent-el:hover,.ent-el.be{background:rgba(46,230,230,.12)}.ent-ures{padding:10px 12px;font-size:13px;color:#9fb8d0}
 .p-gombok{display:flex;gap:8px;padding:6px 0 8px;flex-wrap:wrap}
 .kapcs{flex:1 1 140px;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;border:1px solid rgba(207,233,255,.25);background:rgba(8,22,44,.6);color:#cfe9ff;font:inherit;cursor:pointer;text-align:left}
 .kapcs span{display:flex;flex-direction:column}.kapcs b{font-size:13.5px}.kapcs small{font-size:11px;color:#9fb8d0}

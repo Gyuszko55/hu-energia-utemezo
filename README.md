@@ -40,7 +40,7 @@ Rezsikövető 2.6.0+ (Árgörbe), napelemhez 2.7.0+ (Napelem-többlet).
 ## Telepítés
 
 1. **HACS** → jobb felső menü → *Egyedi tárolók* → tároló: `https://github.com/Gyuszko55/hu-energia-utemezo`, típus: *Integráció* → *Hozzáadás*.
-2. Keresd meg az **Energia-ütemező**-t, *Letöltés*, majd indítsd újra a Home Assistantot.
+2. Keresd meg az **Energia-ütemező**-t, *Letöltés*, majd indítsd újra a Home Assistantot. A Ház és rezsi kártya ezzel együtt települ.
 3. *Beállítások → Eszközök és szolgáltatások → Integráció hozzáadása → Energia-ütemező*.
 
 Kézzel: a `custom_components/hu_energia_utemezo` mappát másold a Home Assistant `config/custom_components` mappájába, majd újraindítás.
@@ -61,7 +61,7 @@ Kézzel: a `custom_components/hu_energia_utemezo` mappát másold a Home Assista
 
 ## Ház és rezsi kártya
 
-A [`kartya/`](kartya/) mappában egy irányítópult-kártya, amely az ütemező, a Rezsikövető és a termosztátok adatait egy képernyőn mutatja: **Működés** (mi történik a házban) és **Költségek** (mibe kerül). Vizuális szerkesztővel, beállítás nélkül is működik. Az ütemezett eszközök csempéjén **tervező** nyílik: 24 órás idővonal árral, eszközönkénti tervvel és korláttal, Azonnal és Vezérlés gombbal. Telepítés és beállítás: [kartya/README.md](kartya/README.md).
+Az integráció egy irányítópult-kártyát is hoz és magától betölt (0.4.0 óta, külön telepítés nélkül), amely az ütemező, a Rezsikövető és a termosztátok adatait egy képernyőn mutatja: **Működés** (mi történik a házban) és **Költségek** (mibe kerül). Vizuális szerkesztővel, beállítás nélkül is működik. Az ütemezett eszközök csempéjén **tervező** nyílik: 24 órás idővonal árral, eszközönkénti tervvel és korláttal, Azonnal és Vezérlés gombbal, és innen eszköz is felvehető vagy módosítható. Leírás és beállítás: [kartya/README.md](kartya/README.md).
 
 <img src="kartya/kepek/szeles.png" width="640" alt="Ház és rezsi kártya (mintaadatokkal)">
 

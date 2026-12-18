@@ -1,6 +1,7 @@
 """Energia-ütemező – autótöltő, házi akku és átidőzíthető fogyasztók terve a Rezsikövető árgörbéjéből.
 
-0.1: árnyéküzem. 0.2: eszközönként bekapcsolható valódi kapcsolás (Vezérlés), alapból ki."""
+0.1: árnyéküzem. 0.2: eszközönként bekapcsolható valódi kapcsolás (Vezérlés), alapból ki.
+0.4: az integráció hozza és betölti a „Ház és rezsi” irányítópult-kártyát (tervező, eszköz-űrlap)."""
 
 from __future__ import annotations
 
@@ -10,6 +11,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
 from .const import DOMAIN, PLATFORMS
+from .kartya import kartya_regisztral
 from .koordinator import UtemezoKoordinator
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -26,6 +28,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         return {"utemezok": ki}
 
     hass.services.async_register(DOMAIN, "terv", _terv, supports_response=SupportsResponse.ONLY)
+    await kartya_regisztral(hass)
     return True
 
 

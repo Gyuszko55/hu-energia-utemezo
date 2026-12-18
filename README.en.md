@@ -23,7 +23,7 @@ HACS → *Custom repositories* → `https://github.com/Gyuszko55/hu-energia-utem
 
 ## "Ház és rezsi" card
 
-The [`kartya/`](kartya/) folder holds a dashboard card (Hungarian UI) that shows the scheduler, Rezsikövető and your thermostats on one screen. It has a visual editor and works without any options. See [kartya/README.md](kartya/README.md).
+The integration also ships and loads a dashboard card (Hungarian UI, since 0.4.0, nothing extra to install) that shows the scheduler, Rezsikövető and your thermostats on one screen. It has a visual editor and works without any options. See [kartya/README.md](kartya/README.md).
 
 <img src="kartya/kepek/szeles.png" width="640" alt="Ház és rezsi card (sample data)">
 
