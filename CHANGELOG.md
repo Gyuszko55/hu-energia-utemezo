@@ -2,10 +2,11 @@
 
 ## 0.4.4 – 2026-12-18
 
-Két javítás a 0.4.3 átnézése alapján.
+Három javítás a 0.4.3 átnézése alapján.
 
 - **Kézi kikapcsolás rögtön a bekapcsolás után:** a bekapcsoló parancs után az ütemező azonnal visszaolvassa a kapcsolót. Ha már bekapcsolva látszik, a későbbi „ki” kézi közbenyúlás (a határidőig nem nyúl hozzá) – eddig az első frissítésig sikertelen parancsnak vette, és néhány perc múlva újra bekapcsolta.
 - **Napelem-többlet: nem kapcsol ki-be.** A többlet-szenzor a már menő eszköz fogyasztása után mutatja a többletet, ezért a bekapcsolt eszköz eddig „eltüntette” a saját többletét, és kikapcsolt. Most, amíg a mérő még mutat többletet, a menő eszköz a saját fogyasztását is többletként kapja vissza, és bent marad. Ha a mért többlet nullára esik (az eszköz többet vesz fel, mint amennyi a nap), továbbra is kikapcsol a minimális idő után – ilyenkor nem tudni, mennyit fedez a nap.
+- **Halott kapcsoló:** a sikertelen bekapcsolásról eszközönként egyszer szól a napló, a következő sikeres bekapcsolásig nem ismétli (eddig 7 percenként, óránként kb. 9 figyelmeztetés). Az újrapróbálás és a Miért? szöveg változatlan.
 
 ## 0.4.3 – 2026-12-18
 

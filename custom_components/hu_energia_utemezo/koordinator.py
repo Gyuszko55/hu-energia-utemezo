@@ -62,6 +62,7 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._utolso: datetime | None = None
         self._kw_most: dict[str, float] = {}  # amennyivel a sajátként bekapcsolt eszköz most tervezetten megy
         self._figyelmeztetve: set[str] = set()
+        self._sikertelen: set[str] = set()  # 0.4.4: a sikertelen bekapcsolásról már szólt (a következő sikeresig nem ismétli)
 
     async def betolt(self) -> None:
         d = await self._tar.async_load() or {}
@@ -259,9 +260,13 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
         parancs = lepes(a, most, terv_most=terv.most, kw_most=kw_most if a.sajat else 0.0,
                         darabolhato=bool(d.get(CONF_DARABOLHATO, i["tipus"] != "fogyaszto")),
                         negyedek=len(terv.negyedek), bekapcsolva=be, dt_s=dt_s, van_ar=van_ar)
-        if a.uzenet == "sikertelen":
+        if a.latta_be:
+            self._sikertelen.discard(sid)  # sikerült: egy újabb hibánál ismét szól
+        if a.uzenet == "sikertelen" and sid not in self._sikertelen:
+            self._sikertelen.add(sid)
             _LOGGER.warning("%s: a bekapcsolás után a kapcsoló (%s) %d percig nem jelzett vissza – sikertelennek veszi, "
-                            "később újra próbálja", i["nev"], eid, int(TURELEM.total_seconds() // 60))
+                            "később újra próbálja (a következő sikeres bekapcsolásig nem jelzi újra)",
+                            i["nev"], eid, int(TURELEM.total_seconds() // 60))
         if i.get("minido") == "be" and terv.most:
             i["miert"] = i.get("miert", "") + f" Nemrég kapcsolt be: legalább {int(MIN_BE.total_seconds() // 60)} percig megy."
         elif i.get("minido") == "ki" and not terv.most:

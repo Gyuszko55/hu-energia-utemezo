@@ -38,7 +38,7 @@ def koord(adat, allapotok, vezerles):
     sub = SimpleNamespace(subentry_type="eszkoz", data=adat, title="Autó")
     k.config_entry = SimpleNamespace(subentries={"s": sub}, data={"fazis": 1}, options={})
     k.vezerles, k.allapot, k._kw_most, k._figyelmeztetve = vezerles, {"s": Allapot(sajat=True, latta_be=True)}, {}, set()
-    k.azonnal = {}
+    k.azonnal, k._sikertelen = {}, set()
     return k
 
 
@@ -139,3 +139,33 @@ def test_lassan_visszajelzo_kapcsolo_tovabbra_is_turelmet_kap():
     fut(k, terv)
     a = k.allapot["s"]
     assert a.sajat and not a.felulirva and a.uzenet == "turelem"
+
+
+def test_halott_kapcsolo_csak_egyszer_figyelmeztet_a_kovetkezo_sikerig(caplog):
+    allapot = {"switch.t": St("off")}
+    k = koord({"kapcsolo": "switch.t", "teljesitmeny_kw": 2.0}, allapot, {"s": True})
+    k.allapot["s"] = Allapot()
+    menj = Terv("s", [MOST], most=True, ok="legolcsobb", kw_negyed=[2.0])
+
+    def kor(perc):  # egy próbálkozás: bekapcsol, a türelmi idő után sikertelen
+        a = k.allapot["s"]
+        a.valtas = None
+        asyncio.run(k._vegrehajt("s", {"nev": "Autó", "tipus": "auto", "miert": ""}, menj, MOST, 60.0, True))
+        a.valtas -= timedelta(minutes=3)
+        asyncio.run(k._vegrehajt("s", {"nev": "Autó", "tipus": "auto", "miert": ""}, menj, MOST, 60.0, True))
+
+    with caplog.at_level(logging.WARNING):
+        for p in range(5):
+            kor(p)
+    assert sum("nem jelzett vissza" in r.message for r in caplog.records) == 1  # óránként ~9 helyett egyszer
+    k.allapot["s"].valtas = None  # megjavult: bekapcsol, és a kapcsoló visszajelez
+    asyncio.run(k._vegrehajt("s", {"nev": "Autó", "tipus": "auto", "miert": ""}, menj, MOST, 60.0, True))
+    allapot["switch.t"] = St("on")
+    asyncio.run(k._vegrehajt("s", {"nev": "Autó", "tipus": "auto", "miert": ""}, menj, MOST, 60.0, True))
+    assert k.allapot["s"].latta_be and "s" not in k._sikertelen
+    allapot["switch.t"] = St("off")
+    k.allapot["s"] = Allapot()
+    caplog.clear()
+    with caplog.at_level(logging.WARNING):
+        kor(9)
+    assert sum("nem jelzett vissza" in r.message for r in caplog.records) == 1  # újabb hiba: ismét szól
