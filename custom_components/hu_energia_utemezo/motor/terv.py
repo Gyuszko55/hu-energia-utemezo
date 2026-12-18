@@ -14,14 +14,14 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, tzinfo
 
 NEGYED = timedelta(minutes=15)
 
 
 @dataclass(frozen=True)
 class Ar:
-    tol: datetime  # a negyedóra kezdete (helyi, tz nélkül)
+    tol: datetime  # a negyedóra kezdete (0.4.6: a koordinátor UTC-ben adja – óraátállításkor is folytonos)
     ar: float | None  # bruttó Ft/kWh
 
 
@@ -258,7 +258,7 @@ def tervez(arak: list[Ar], most: datetime, eszkozok: list[Eszkoz], *, korlat_kw:
 def akku_mod(arak: list[Ar], most: datetime, soc: float | None, min_soc: float, tolt_terv: Terv | None,
              tobblet_kw: float = 0.0) -> tuple[str, str]:
     """A házi akku üzemmódja most: töltés (hálózatról, a tervezett olcsó negyedórában) | önfogyasztás | tartás.
-    Tartás: drága negyedóra előtt, ha a mostani ár a következő 24 óra alsó felében van és a töltöttség alacsony."""
+    Tartás: olcsó negyedórában (a következő 24 óra árainak alsó negyedében), hogy az akku a drágább órákra maradjon."""
     if tolt_terv is not None and tolt_terv.most and tobblet_kw <= 0:
         return "toltes", "olcsó negyedóra – töltés a hálózatról a tervezett mennyiségig"
     if soc is not None and soc <= min_soc:
@@ -321,23 +321,29 @@ def bojler_igeny_kwh(*, homerseklet: float, cel_c: float, liter: float, hisztere
     return round((cel_c - homerseklet) * liter * VIZ_KWH_PER_L_K / max(cop, 0.1) / (hatasfok or 1.0), 3)
 
 
-def _ido(t: datetime | None) -> str:
-    return t.strftime("%H:%M") if t else "–"
+def _ido(t: datetime | None, tz: tzinfo | None = None) -> str:
+    if t is None:
+        return "–"
+    return (t.astimezone(tz) if tz is not None and t.tzinfo is not None else t).strftime("%H:%M")
 
 
-def indoklas(terv: Terv, nev: str, hatarido: datetime | None = None) -> str:
-    """A „Miért (nem) megy?” sor, magyarul."""
+def indoklas(terv: Terv, nev: str, hatarido: datetime | None = None, tz: tzinfo | None = None) -> str:
+    """A „Miért (nem) megy?” sor, magyarul. tz: a kiírt időpontok időzónája (a terv UTC-ben számol)."""
+
+    def ido(t: datetime | None) -> str:  # a kiíráshoz helyi időre vált
+        return _ido(t, tz)
+
     ft = f"{terv.koltseg_ft:.0f} Ft"
     if terv.ok == "nincs_igeny":
         return f"{nev}: nincs mit tölteni – elérte a célt."
     if terv.ok == "nincs_ar":
         return f"{nev}: nincs árgörbe és határidő – nem tervez, a kapcsolóhoz nem nyúl."
     if terv.ok == "ar_nelkul":
-        hat = f" ({_ido(hatarido)})" if hatarido else ""
+        hat = f" ({ido(hatarido)})" if hatarido else ""
         if terv.most:
             return f"{nev}: nincs árgörbe – a határidő{hat} miatt most kell mennie."
-        return f"{nev}: nincs árgörbe – vár {_ido(terv.kezdes)}-ig, a határidő{hat} előtti utolsó szabad negyedórákban megy."
-    hat = f" {_ido(hatarido)}-ig" if hatarido else ""
+        return f"{nev}: nincs árgörbe – vár {ido(terv.kezdes)}-ig, a határidő{hat} előtti utolsó szabad negyedórákban megy."
+    hat = f" {ido(hatarido)}-ig" if hatarido else ""
     if terv.ok == "azonnal":
         return f"{nev}: azonnal – kézi kérésre most indul, {ft}."
     if terv.ok == "tobblet":
@@ -351,4 +357,4 @@ def indoklas(terv: Terv, nev: str, hatarido: datetime | None = None) -> str:
         megtak = f", {terv.most_koltseg_ft - terv.koltseg_ft:.0f} Ft-tal olcsóbb, mint most indítva"
     if terv.most:
         return f"{nev}: most – a legolcsóbb negyedórák egyike{hat}, {ft}{megtak}."
-    return f"{nev}: vár {_ido(terv.kezdes)}-ig – a legolcsóbb negyedórák{hat}, {ft}{megtak}."
+    return f"{nev}: vár {ido(terv.kezdes)}-ig – a legolcsóbb negyedórák{hat}, {ft}{megtak}."

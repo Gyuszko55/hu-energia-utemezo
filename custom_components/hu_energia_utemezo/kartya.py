@@ -43,6 +43,24 @@ async def kartya_regisztral(hass: HomeAssistant) -> None:
         hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _eroforras)
 
 
+async def kartya_eltavolit(hass: HomeAssistant) -> None:
+    """0.4.6: az utolsó ütemező eltávolításakor a kártya Lovelace-erőforrását is törli (storage módban)."""
+    try:
+        from homeassistant.components.lovelace.const import LOVELACE_DATA  # noqa: PLC0415
+
+        lv = hass.data.get(LOVELACE_DATA)
+        res = getattr(lv, "resources", None)
+        if lv is None or getattr(lv, "resource_mode", "storage") != "storage" or not hasattr(res, "async_delete_item"):
+            return
+        await res.async_get_info()
+        alap = f"{STATIC_URL}/{KARTYA}"
+        for elem in list(res.async_items()):
+            if str(elem.get("url", "")).split("?")[0] == alap:
+                await res.async_delete_item(elem["id"])
+    except Exception:  # noqa: BLE001 – az eltávolítást nem akadályozza
+        _LOGGER.warning("A Ház és rezsi kártya Lovelace-erőforrása nem törölhető", exc_info=True)
+
+
 async def _lovelace_eroforras(hass: HomeAssistant, url: str) -> None:
     """Felveszi, vagy új változatnál frissíti a kártya Lovelace-erőforrását (csak storage módban)."""
     try:

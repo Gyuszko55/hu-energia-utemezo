@@ -17,7 +17,9 @@ AKKU_MODOK = ["toltes", "onfogyasztas", "tartas"]
 
 
 def _tz(t: datetime | None) -> datetime | None:
-    return t.replace(tzinfo=dt_util.get_default_time_zone()) if t else None
+    if t is None:
+        return None
+    return t if t.tzinfo is not None else t.replace(tzinfo=dt_util.get_default_time_zone())
 
 
 async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddEntitiesCallback) -> None:
@@ -92,7 +94,7 @@ class AkkuMod(EszkozEntitas, SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        return {"miert": self.i.get("akku_miert"), "arnyekuzem": True}
+        return {"miert": self.i.get("akku_miert"), "arnyekuzem": not self.i.get("vezerles", False)}
 
 
 class SzabadTeljesitmeny(UtemezoEntitas, SensorEntity):

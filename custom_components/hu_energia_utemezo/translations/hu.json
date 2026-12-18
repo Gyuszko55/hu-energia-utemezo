@@ -110,7 +110,9 @@
         "nincs_igeny": "Adj meg töltöttség-szenzort (kapacitással és céllal), bojlernél hőmérőt (térfogattal és célhőfokkal), vagy fix igényt.",
         "aram_kapcsolo": "A töltőáram mellé a töltő be/ki kapcsolója is kell a Kapcsoló mezőben.",
         "aram_min": "Ennek a töltőáram-entitásnak a minimuma 0-nál nagyobb, ezzel a töltés nem állítható le. Kapcsolónak a töltő be/ki kapcsolóját add meg, az áramot a Töltőáram mezőben.",
-        "komfort": "A komfort-alsóhatár legyen kisebb a célhőmérsékletnél."
+        "komfort": "A komfort-alsóhatár legyen kisebb a célhőmérsékletnél.",
+        "nev_foglalt": "Ilyen nevű eszköz már van – adj másik nevet.",
+        "nev_ures": "Adj nevet az eszköznek."
       },
       "abort": {
         "reconfigure_successful": "Elmentve."

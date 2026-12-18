@@ -89,11 +89,24 @@ class EszkozFlow(ConfigSubentryFlow):
         self._nev = ""
         self._tipus = "auto"
 
+    def _nev_hiba(self, nev: str) -> dict[str, str]:
+        """0.4.6: két eszköz nem kaphatja ugyanazt a nevet (a `terv` válasza és a kártya név szerint keres)."""
+        sajat = self._get_reconfigure_subentry().subentry_id if self.source == "reconfigure" else None
+        if not nev:
+            return {"nev": "nev_ures"}
+        if any(s.title.strip().casefold() == nev.casefold() for sid, s in self._get_entry().subentries.items()
+               if s.subentry_type == ESZKOZ and sid != sajat):
+            return {"nev": "nev_foglalt"}
+        return {}
+
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        hibak: dict[str, str] = {}
         if user_input is not None:
-            self._nev, self._tipus = user_input["nev"], user_input[CONF_TIPUS]
-            return await self.async_step_reszletek()
-        return self.async_show_form(step_id="user", data_schema=vol.Schema({
+            nev = str(user_input["nev"]).strip()  # 0.4.6: a név eleji/végi szóköz nélkül
+            if not (hibak := self._nev_hiba(nev)):
+                self._nev, self._tipus = nev, user_input[CONF_TIPUS]
+                return await self.async_step_reszletek()
+        return self.async_show_form(step_id="user", errors=hibak, data_schema=vol.Schema({
             vol.Required("nev"): TextSelector(),
             vol.Required(CONF_TIPUS, default="auto"): SelectSelector(SelectSelectorConfig(
                 options=list(TIPUSOK), mode=SelectSelectorMode.LIST, translation_key="tipus")),
@@ -123,7 +136,8 @@ class EszkozFlow(ConfigSubentryFlow):
         r: dict[str, Any] = dict(self._get_reconfigure_subentry().data) if szerk else {}
         if user_input is not None:
             adat = {CONF_TIPUS: self._tipus} | _tisztit(user_input)
-            nev = adat.pop("nev", self._nev)
+            nev = str(adat.pop("nev", self._nev)).strip()
+            hibak.update(self._nev_hiba(nev) if szerk else {})
             soc_ok = all(adat.get(k) for k in ((CONF_HOMERO, CONF_LITER, CONF_CEL_C) if self._tipus == "bojler"
                                                else (CONF_SOC, CONF_KAPACITAS, CONF_CEL_SOC)))
             hibak.update(self._kapcsolo_hiba(adat))

@@ -11,7 +11,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
 from .const import DOMAIN, PLATFORMS
-from .kartya import kartya_regisztral
+from .kartya import kartya_eltavolit, kartya_regisztral
 from .koordinator import UtemezoKoordinator
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -45,6 +45,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: UtemezoEntry) -> bool:
 
 async def _ujratolt(hass: HomeAssistant, entry: UtemezoEntry) -> None:
     await hass.config_entries.async_reload(entry.entry_id)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: UtemezoEntry) -> None:
+    """0.4.6: ha ez volt az utolsó ütemező, a kártya Lovelace-erőforrása is megy (az oldalba töltött modul a következő
+    újraindításig marad)."""
+    if not [e for e in hass.config_entries.async_entries(DOMAIN) if e.entry_id != entry.entry_id]:
+        await kartya_eltavolit(hass)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: UtemezoEntry) -> bool:
