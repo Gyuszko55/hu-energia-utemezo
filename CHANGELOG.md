@@ -4,10 +4,10 @@
 
 Apróságok, tesztekkel.
 
-- **Óraátállítás:** a tervező belül UTC-ben számol, helyi időt csak a kiírásnál és a napi határidőnél használ. Eddig az átállás éjszakáján a nem megszakítható futás egy órával korábban állhatott le, a minimális idő és a türelmi idő egy órán át „friss” maradhatott, a határidőig hátralévő negyedórák száma pedig egy órával eltérhetett. A régi mentett állapotot (helyi, időzóna nélküli idők) betöltéskor átalakítja.
+- **Óraátállítás:** a tervező belül UTC-ben számol, helyi időt csak a kiírásnál és a napi határidőnél használ. Eddig az átállás éjszakáján a nem megszakítható futás egy órával korábban állhatott le, a minimális idő és a türelmi idő egy órán át „friss” maradhatott, a határidőig hátralévő negyedórák száma pedig egy órával eltérhetett. A régi mentett állapotot (helyi, időzóna nélküli idők) betöltéskor átalakítja. A szenzorok jellemzői (tervezett negyedórák, vége, határidő) helyi időt mutatnak.
 - **Hibás időpont az árgörbében:** az értelmezhetetlen vagy hiányzó időpontú pontot kihagyja (eddig az egész frissítés elszállhatott); az időzóna nélküli időpontot helyinek veszi.
 - **Azonos nevű eszközök:** az űrlap nem enged két azonos nevet (kis-nagybetű és szóköz nem számít), és a név eleji/végi szóközt levágja. A régről meglévő azonos nevek a `terv` válaszában „(2)” utótagot kapnak, nem írják felül egymást.
-- **Eltávolítás:** az utolsó ütemező törlésekor a kártya Lovelace-erőforrása is törlődik.
+- **Eltávolítás:** az utolsó ütemező törlésekor a kártya Lovelace-erőforrása is törlődik, és az ütemező mentett eszközállapota is. Ha újraindítás nélkül újra felveszed, az erőforrás visszajön.
 - A bojler eszközmodellje „Bojler (melegvíz)” (eddig „Átidőzíthető fogyasztó”); az Akku mód szenzor `arnyekuzem` jellemzője a Vezérlést követi; elavult leírások javítva.
 
 ## 0.4.5 – 2026-12-18

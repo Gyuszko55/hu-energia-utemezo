@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from motor.terv import Ar, Eszkoz, akku_mod, negyed_szam, tervez
+from motor.terv import NEGYED, Ar, Eszkoz, akku_mod, negyed_szam, tervez
 
 T0 = datetime(2026, 12, 17, 20, 0)
 Q = lambda i: T0 + timedelta(minutes=15 * i)
@@ -116,3 +116,13 @@ def test_tobblet_csak_egyszer_osztodik_ki():
                   tobblet_kw=3.0, tobblet_ar=5.0)
     assert a.ok == "tobblet" and a.koltseg_ft == pytest.approx(3.75)
     assert b.ok == "legolcsobb" and not b.most  # a többletet az A már elvitte: B a 25-ös sávra vár
+
+
+
+def test_hatarido_nelkuli_es_hatarideju_vegyesen():
+    # 0.4.6: időzónás határidő mellett a határidő nélküli eszköz nem állítja le a rendezést
+    from datetime import timezone
+    t0 = datetime(2026, 12, 17, 12, 0, tzinfo=timezone.utc)
+    ki = tervez([Ar(t0 + NEGYED * k, 50.0) for k in range(8)], t0,
+                [Eszkoz("b", "B", "fogyaszto", 1.0, 0.5), Eszkoz("a", "A", "fogyaszto", 1.0, 0.5, hatarido=t0 + NEGYED * 8)])
+    assert [t.azon for t in ki] == ["a", "b"]

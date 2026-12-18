@@ -197,7 +197,7 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 cel, legio = bojler_cel(most, cel_c=float(d.get(CONF_CEL_C) or 55), legionella=bool(d.get(CONF_LEGIO, True)),
                                         legionella_c=legio_c, utolso_legionella=a.legionella)
                 bojler = {"homerseklet": meres, "cel_c": cel, "legionella_ciklus": legio,
-                          "legionella_utoljara": a.legionella.isoformat() if a.legionella else None}
+                          "legionella_utoljara": dt_util.as_local(a.legionella).isoformat() if a.legionella else None}
                 # 0.4.5: komfort-alsóhatár – ez alatt az ártól függetlenül fűt (amíg el nem éri; futás közben +0,5 °C)
                 komfort = float(d.get(CONF_KOMFORT_C) or 0)
                 komfort_kell = bool(komfort) and meres is not None and meres < komfort + (0.5 if a.sajat else 0.0)
