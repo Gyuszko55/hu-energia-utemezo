@@ -24,7 +24,7 @@
  * kep: /hu_energia_utemezo/haz.jpg       # fotó a házrajz helyett (nem kötelező)
  * teljes: true                          # önálló dashboard (panel nézet): teljes magasság, középre igazítva
  */
-const VERZIO = "1.8.1";
+const VERZIO = "1.8.2";
 const FRISSITES_MS = 5 * 60 * 1000;
 
 const ft = (v) => (v === null || v === undefined || isNaN(v) ? "–" : Math.round(Number(v)).toLocaleString("hu-HU") + " Ft");
@@ -147,9 +147,10 @@ const SZERK = {
   kep: ["Kép a házrajz helyett", "A mellékelt fotó: /hu_energia_utemezo/haz.jpg; üresen vonalas házrajz"],
   teljes: ["Teljes oldal", "Önálló vezérlőpulthoz (panel nézet): teljes magasság, középre igazítva"],
 };
-const TIKON = { auto: "mdi:car-electric", akku: "mdi:home-battery", fogyaszto: "mdi:washing-machine", bojler: "mdi:water-boiler" };
-const UCSOP = [["Alapadatok", ["nev", "tipus", "teljesitmeny_kw", "hatarido", "darabolhato"]], ["Igény", ["soc_entitas", "kapacitas_kwh", "cel_soc", "min_soc", "igeny_kwh"]],
-  ["Víz", ["homero", "liter", "cel_c", "hiszterezis", "legionella", "legionella_c", "cop"]], ["Vezérlés", ["kapcsolo", "aram_entitas"]]];
+const TIKON = { auto: "mdi:car-electric", akku: "mdi:home-battery", fogyaszto: "mdi:washing-machine", bojler: "mdi:water-boiler",
+  "3f": "mdi:sine-wave", l1: "mdi:numeric-1-circle-outline", l2: "mdi:numeric-2-circle-outline", l3: "mdi:numeric-3-circle-outline" };
+const UCSOP = [["Alapadatok", ["nev", "tipus", "teljesitmeny_kw", "eszkoz_fazis", "hatarido", "darabolhato"]], ["Igény", ["soc_entitas", "kapacitas_kwh", "cel_soc", "min_soc", "igeny_kwh"]],
+  ["Víz", ["homero", "liter", "cel_c", "komfort_c", "hiszterezis", "legionella", "legionella_c", "cop"]], ["Vezérlés", ["kapcsolo", "aram_entitas"]]];
 const KOZMU = { villany: "villany", gaz: "gáz", viz: "víz", hulladek: "szemét", tavkozles: "távközlés", tavho: "távhő", csatorna: "csatorna" };
 
 class EnergiaKozpontKartya extends HTMLElement {

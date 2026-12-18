@@ -1,5 +1,16 @@
 # Változásnapló
 
+## 0.4.5 – 2026-12-18
+
+A nyitva maradt pontok, tesztekkel.
+
+- **Sikertelen kikapcsolás:** ha a „ki” után a kapcsoló 2 percig bekapcsolva marad, legfeljebb háromszor újra kikapcsolja; utána feladja, kézi bekapcsolásnak veszi, és a napló szól. Ha közben a terv szerint úgyis mennie kell, visszaveszi.
+- **Az Azonnal magától visszaáll**, ha az eszköz elérte a célt, vagy a nem megszakítható futás lement.
+- **Bojler komfort-alsóhatár** (új, választható): ha a víz ez alá hűl, az ártól függetlenül azonnal fűt, amíg el nem éri.
+- **Fázisonkénti korlát** (3 fázisnál, választható): a három fázis teljesítménymérőjével és eszközönként a fázissal (L1/L2/L3 vagy háromfázisú) fázisonként nézi a kismegszakítót. Az ismeretlen fázisú eszköz óvatosan a legterheltebb fázishoz igazodik. Mérők nélkül marad az összesített korlát.
+- **Hálózati vételezés** (új, választható szenzor): ebből tudja, mennyit fedez a nap a menő eszközből akkor is, ha a mért többlet nulla – részleges napelem-fedezetnél sem kapcsol ki-be 5 percenként.
+- Kártya 1.8.2: az új mezők (Fázis, Komfort-alsóhatár) az eszköz-űrlapon.
+
 ## 0.4.4 – 2026-12-18
 
 Három javítás a 0.4.3 átnézése alapján.

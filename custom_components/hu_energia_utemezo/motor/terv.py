@@ -40,6 +40,7 @@ class Eszkoz:
     most_kell: bool = False  # 0.4.3: nemrég kapcsolt be – a mostani negyedórában is menjen, ha a korlátba belefér
     most_tilos: bool = False  # 0.4.3: nemrég kapcsolt ki – a mostani negyedórában még ne induljon
     most_megy_kw: float = 0.0  # 0.4.4: ennyivel megy most (az ütemező kapcsolta be) – a mért többletből ez már hiányzik
+    fazis: int | None = None  # 0.4.5, fázisonkénti korlátnál: 1–3 = ezen a fázison; 0 = háromfázisú; None = nem tudni
 
 
 @dataclass
@@ -86,7 +87,9 @@ def _osszefuggo(jeloltek: list[datetime], n: int, ar: dict[datetime, float]) -> 
 
 def tervez(arak: list[Ar], most: datetime, eszkozok: list[Eszkoz], *, korlat_kw: float | None = None,
            alap_kw: float = 0.0, most_haz_kw: float | None = None, tobblet_kw: float = 0.0,
-           tobblet_ar: float | None = None, foglalas: dict[datetime, float] | None = None) -> list[Terv]:
+           tobblet_ar: float | None = None, foglalas: dict[datetime, float] | None = None,
+           fazis_korlat_kw: float | None = None, most_fazis_kw: list[float] | None = None,
+           foglalas_f: dict[datetime, list[float]] | None = None, vetel_kw: float | None = None) -> list[Terv]:
     """Minden eszköz terve. korlat_kw: a kismegszakító-határ (kW) – a jövő negyedóráiban alap_kw, a mostaniban a mért
     házfogyasztás foglalja. A most mért többlet a mostani negyedórát olcsóbbá teszi (a többlet értéke az átvételi ár).
     foglalas: negyedóránként már lekötött teljesítmény (a futó, nem megszakítható gép a futása végéig).
@@ -94,7 +97,13 @@ def tervez(arak: list[Ar], most: datetime, eszkozok: list[Eszkoz], *, korlat_kw:
     fogyasztása (most_megy_kw) is többletből megy, ezt visszakapja – különben a bekapcsolása után rögtön drágának
     látná a mostani negyedórát, és ki-be kapcsolna.
     Árgörbe nélkül a határidős eszköz a határidő előtti utolsó szabad negyedórákban megy: a határidő meglegyen, de egy
-    rövid árkiesés (újraindítás, a Rezsikövető frissítése) ne indítson el azonnal mindent."""
+    rövid árkiesés (újraindítás, a Rezsikövető frissítése) ne indítson el azonnal mindent.
+    0.4.5 – vetel_kw: a hálózatból most vett teljesítmény. Megadva a menő eszköz akkor is visszakapja a napból fedezett
+    részét (saját fogyasztás − vétel), ha a mért többlet nulla (részleges fedezet) – így nem vált 5 percenként.
+    0.4.5 – fázisonkénti korlát: fazis_korlat_kw fázisonként (kismegszakító × 230 V), most_fazis_kw a mostani mért
+    fázisterhelés, a jövő negyedóráiban alap_kw / 3 fázisonként; foglalas_f a futó gép fázisonkénti foglalása. Az
+    egyfázisú eszköz a saját fázisán, a háromfázisú mindhármon harmadával, az ismeretlen fázisú a legterheltebben
+    (óvatosan: mindhármon) foglal."""
     t0 = negyed_kezdete(most)
     ar: dict[datetime, float] = {p.tol: p.ar for p in arak if p.ar is not None and p.tol >= t0}
     # A mostani negyedóra: a görbe az aktuálisat a kezdetével adja; ha a görbe a mostani negyed előtt kezdődött, az is jó.
@@ -110,6 +119,34 @@ def tervez(arak: list[Ar], most: datetime, eszkozok: list[Eszkoz], *, korlat_kw:
             foglalt = most_haz_kw if t == t0 and most_haz_kw is not None else alap_kw
             szabad[t] = korlat_kw - foglalt - (foglalas or {}).get(t, 0.0)
         return szabad[t]
+
+    szabad_f: dict[datetime, list[float]] = {}
+
+    def fazisok(t: datetime) -> list[float] | None:
+        if fazis_korlat_kw is None:
+            return None
+        if t not in szabad_f:
+            mert = most_fazis_kw if t == t0 and most_fazis_kw is not None else [alap_kw / 3] * 3
+            fog = (foglalas_f or {}).get(t, [0.0, 0.0, 0.0])
+            szabad_f[t] = [fazis_korlat_kw - mert[i] - fog[i] for i in range(3)]
+        return szabad_f[t]
+
+    def kap_e(e: Eszkoz, t: datetime) -> float:
+        k = kap(t)
+        f = fazisok(t)
+        if f is None:
+            return k
+        if e.fazis in (1, 2, 3):
+            return min(k, f[e.fazis - 1])
+        return min(k, 3 * min(f) if e.fazis == 0 else min(f))
+
+    def foglal(e: Eszkoz, t: datetime, p: float) -> None:
+        if korlat_kw is not None:
+            szabad[t] = kap(t) - p
+        f = fazisok(t)
+        if f is not None:
+            for i in range(3):
+                f[i] -= p if e.fazis is None or e.fazis == i + 1 else p / 3 if e.fazis == 0 else 0.0
 
     tobblet_maradt = max(tobblet_kw, 0.0)
     ki: list[Terv] = []
@@ -135,16 +172,25 @@ def tervez(arak: list[Ar], most: datetime, eszkozok: list[Eszkoz], *, korlat_kw:
         also = e.min_kw if modul else e.kw
 
         def telj(t: datetime) -> float:
-            return min(e.kw, kap(t)) if modul else e.kw
+            return min(e.kw, kap_e(e, t)) if modul else e.kw
 
         vege = e.hatarido or (max(ar_e) + NEGYED)
-        jeloltek = [t for t in sorted(ar_e) if t + NEGYED <= vege and kap(t) >= also - 1e-9 and not (e.most_tilos and t == t0)]
+        jeloltek = [t for t in sorted(ar_e) if t + NEGYED <= vege and kap_e(e, t) >= also - 1e-9
+                    and not (e.most_tilos and t == t0)]
         # a többlet értéke: amennyit a mostani negyedórában a (még ki nem osztott) többlet fedez, az átvételi áron
         # „kerül” (elmaradt jóváírás)
         eff = dict(ar_e)
         # az eszköz szempontjából: a még ki nem osztott mért többlet + amit ő maga most fogyaszt belőle (csak ha a mérő
         # még mutat többletet – nulla mért többletnél nem tudni, mennyit fedez a nap, ezért akkor nincs visszaadás)
-        sajat_tobblet = tobblet_maradt + (max(e.most_megy_kw, 0.0) if tobblet_kw > 0 else 0.0)
+        # 0.4.5: vétel-méréssel nulla mért többletnél is: a saját fogyasztásból annyit fedez a nap, amennyit nem a
+        # hálózatból vesz
+        if tobblet_kw > 0:
+            visszaad = max(e.most_megy_kw, 0.0)
+        elif vetel_kw is not None:
+            visszaad = max(e.most_megy_kw - max(vetel_kw, 0.0), 0.0)
+        else:
+            visszaad = 0.0
+        sajat_tobblet = tobblet_maradt + visszaad
         if ar and t0 in eff and sajat_tobblet > 0 and tobblet_ar is not None and telj(t0) > 0:
             fedez = min(sajat_tobblet, telj(t0)) / telj(t0)
             eff[t0] = fedez * tobblet_ar + (1 - fedez) * ar_e[t0]
@@ -181,8 +227,7 @@ def tervez(arak: list[Ar], most: datetime, eszkozok: list[Eszkoz], *, korlat_kw:
             maradek -= q
             terv.koltseg_ft += q * eff[t]
             terv.kw_negyed.append(round(p, 2))
-            if korlat_kw is not None:
-                szabad[t] = kap(t) - p
+            foglal(e, t, p)
             if t == t0:
                 tobblet_maradt = max(sajat_tobblet - p, 0.0)
         if maradek > 1e-6:

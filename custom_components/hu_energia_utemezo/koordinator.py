@@ -18,12 +18,13 @@ from .const import (
     CONF_ALAP_KW, CONF_AMPER, CONF_ARAM, CONF_ARGORBE, CONF_CEL_SOC, CONF_DARABOLHATO, CONF_FAZIS, CONF_HATARIDO, CONF_HAZ,
     CONF_KAPACITAS, CONF_KAPCSOLO, CONF_KW, CONF_KWH, CONF_MIN_SOC, CONF_SOC, CONF_TIPUS, CONF_TOBBLET, DOMAIN, ESZKOZ, FRISSITES_MP,
     HATASFOK, CONF_HOMERO, CONF_LITER, CONF_CEL_C, CONF_HISZT, CONF_LEGIO, CONF_LEGIO_C, CONF_COP,
+    CONF_ESZK_FAZIS, CONF_HAZ_L, CONF_KOMFORT_C, CONF_VETEL, ESZK_FAZIS,
 )
 from .motor.terv import (
     NEGYED, Ar, Eszkoz, Terv, akku_mod, bojler_cel, bojler_igeny_kwh, futo_foglalas, igeny_kwh, indoklas, kovetkezo_hatarido,
     negyed_kezdete, tervez,
 )
-from .motor.vegrehajt import MIN_BE, MIN_KI, TURELEM, Allapot, aram_a, lepes, minido, uj_ciklus
+from .motor.vegrehajt import KI_PROBA, MIN_BE, MIN_KI, TURELEM, Allapot, aram_a, lepes, minido, uj_ciklus
 
 _LOGGER = logging.getLogger(__name__)
 FESZULTSEG = 230
@@ -122,6 +123,12 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
         tobblet_ar = ts.attributes.get("betap_ar") if ts is not None else None
         haz_kw = _kw(self.hass, b.get(CONF_HAZ))
         korlat = self.korlat_kw()
+        vetel_kw = _kw(self.hass, b.get(CONF_VETEL)) if b.get(CONF_VETEL) else None
+        # 0.4.5: fázisonkénti korlát – 3 fázisnál, ha mind a három fázis mérője megvan és ad értéket
+        fazis_l = [_kw(self.hass, b.get(k)) for k in CONF_HAZ_L]
+        amper = float(b.get(CONF_AMPER) or 0)
+        fazisos = str(b.get(CONF_FAZIS) or "1") == "3" and amper > 0 and all(x is not None for x in fazis_l)
+        fazis_korlat = round(amper * FESZULTSEG / 1000, 2) if fazisos else None
         dt_s = (most - self._utolso).total_seconds() if self._utolso else 0.0
         self._utolso = most
         # A saját (ütemező által bekapcsolt), újratervezett eszközök teljesítménye a házmérőben már benne van: nem foglal
@@ -129,18 +136,30 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # futása végéig a következő negyedórákat is foglalja (a tervező nem tervezi újra, ezért máshogy nem számolna vele).
         t0 = negyed_kezdete(most)
         foglalas: dict[datetime, float] = {}
+        foglalas_f: dict[datetime, list[float]] = {}
         levon = 0.0
+        levon_f = [0.0, 0.0, 0.0]
         for sid, s in self.eszkozok().items():
             a = self.allapot.get(sid, Allapot())
             kw = float(s.data.get(CONF_KW) or 0)
+            fz = ESZK_FAZIS.get(s.data.get(CONF_ESZK_FAZIS))
             if a.fut_ig is not None:
                 # házmérő nélkül a mostani negyedórát is foglalja (nincs mérés, amelyben benne lenne)
                 for t, p in futo_foglalas(t0, a.fut_ig, kw, haz_kw is None).items():
                     foglalas[t] = foglalas.get(t, 0.0) + p
+                for t, p in futo_foglalas(t0, a.fut_ig, kw, False).items():
+                    f = foglalas_f.setdefault(t, [0.0, 0.0, 0.0])
+                    for i_ in range(3):  # ismeretlen fázis: óvatosan mindhármon
+                        f[i_] += p if fz is None or fz == i_ + 1 else p / 3 if fz == 0 else 0.0
             elif a.sajat:
-                levon += self._kw_most.get(sid, kw)
+                p = self._kw_most.get(sid, kw)
+                levon += p
+                if fz is not None:  # ismeretlen fázisnál nem vonja le (a mérőben marad: óvatosabb)
+                    for i_ in range(3):
+                        levon_f[i_] += p if fz == i_ + 1 else p / 3 if fz == 0 else 0.0
         if haz_kw is not None:
             haz_kw = max(haz_kw - levon, 0.0)
+        most_fazis = [max(fazis_l[i_] - levon_f[i_], 0.0) for i_ in range(3)] if fazisos else None
         eszk: list[Eszkoz] = []
         info: dict[str, dict[str, Any]] = {}
         for sid, sub in self.eszkozok().items():
@@ -167,9 +186,14 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                                         legionella_c=legio_c, utolso_legionella=a.legionella)
                 bojler = {"homerseklet": meres, "cel_c": cel, "legionella_ciklus": legio,
                           "legionella_utoljara": a.legionella.isoformat() if a.legionella else None}
+                # 0.4.5: komfort-alsóhatár – ez alatt az ártól függetlenül fűt (amíg el nem éri; futás közben +0,5 °C)
+                komfort = float(d.get(CONF_KOMFORT_C) or 0)
+                komfort_kell = bool(komfort) and meres is not None and meres < komfort + (0.5 if a.sajat else 0.0)
+                bojler["komfort_c"] = komfort or None
+                bojler["komfort"] = komfort_kell
                 if meres is not None and d.get(CONF_LITER):
                     igeny = bojler_igeny_kwh(homerseklet=meres, cel_c=cel, liter=float(d[CONF_LITER]),
-                                             hiszterezis=float(d.get(CONF_HISZT) or 5), fut=a.sajat,
+                                             hiszterezis=float(d.get(CONF_HISZT) or 5), fut=a.sajat or komfort_kell,
                                              cop=float(d.get(CONF_COP) or 1), hatasfok=HATASFOK["bojler"])
             if igeny is not None and meres is None:
                 igeny = 0.0 if a.kesz else round(max(igeny - a.kesz_kwh, 0.0), 3)  # fix igény: a leadott levonva
@@ -177,19 +201,21 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if igeny is None or a.fut_ig is not None:
                 continue
             # minimális be-/kikapcsolási idő: csak ha valóban kapcsol (Vezérlés be)
-            kell, tilos = minido(a, most, azonnal=self.azonnal.get(sid, False)) if self.vezerles.get(sid) else (False, False)
+            kell, tilos = minido(a, most, azonnal=self.azonnal.get(sid, False) or bool(bojler.get("komfort"))) if self.vezerles.get(sid) else (False, False)
             info[sid]["minido"] = "be" if kell else "ki" if tilos else None
             eszk.append(Eszkoz(sid, sub.title, tipus, float(d.get(CONF_KW) or 0), igeny, hatarido=hat,
                                darabolhato=bool(d.get(CONF_DARABOLHATO, tipus != "fogyaszto")),
-                               azonnal=self.azonnal.get(sid, False),
+                               azonnal=self.azonnal.get(sid, False) or bool(bojler.get("komfort")),
                                min_kw=MIN_TOLTO_KW if tipus == "auto" else None, most_kell=kell, most_tilos=tilos,
+                               fazis=ESZK_FAZIS.get(d.get(CONF_ESZK_FAZIS)),
                                # a mért többletből a saját, most menő eszköz fogyasztása már hiányzik: visszakapja
                                most_megy_kw=self._kw_most.get(sid, float(d.get(CONF_KW) or 0))
                                if a.sajat and self.vezerles.get(sid) else 0.0))
         tervek = {t.azon: t for t in tervez(arak, most, eszk, korlat_kw=korlat, alap_kw=float(b.get(CONF_ALAP_KW) or 0),
                                              most_haz_kw=haz_kw, tobblet_kw=tobblet_kw,
                                              tobblet_ar=None if tobblet_ar is None else float(tobblet_ar),
-                                             foglalas=foglalas)}
+                                             foglalas=foglalas, fazis_korlat_kw=fazis_korlat, most_fazis_kw=most_fazis,
+                                             foglalas_f=foglalas_f if fazisos else None, vetel_kw=vetel_kw)}
         ki: dict[str, Any] = {}
         for sid, i in info.items():
             a = self.allapot[sid]
@@ -207,6 +233,9 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if i["tipus"] == "bojler" and i.get("homerseklet") is not None:
                 if terv.ok == "nincs_igeny":
                     i["miert"] = f"{i['nev']}: a víz {i['homerseklet']:.0f} °C – most nem kell fűteni (cél {i['cel_c']:.0f} °C)."
+                if i.get("komfort") and terv.most:
+                    i["miert"] = (f"{i['nev']}: a víz {i['homerseklet']:.0f} °C, a komfort-alsóhatár ({i['komfort_c']:.0f} °C) "
+                                  "alatt – az ártól függetlenül most fűt.")
                 if i.get("legionella_ciklus"):
                     i["miert"] += f" Heti legionella-ciklus: {i['cel_c']:.0f} °C-ra fűt."
             if a.kesz and terv.ok == "nincs_igeny":
@@ -215,6 +244,10 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 i["miert"] += " Kézzel közbenyúltak: a határidőig nem kapcsol."
             # érvényes terv: van ár, vagy ár nélkül a határidő miatt tervezett; különben nem kapcsol se be, se ki
             await self._vegrehajt(sid, i, terv, most, dt_s, terv.ok not in ("nincs_ar", "nincs_soc"))
+            # 0.4.5: az Azonnal kapcsoló magától visszaáll, ha elérte a célt, vagy a nem megszakítható futás lement
+            if self.azonnal.get(sid) and (terv.ok == "nincs_igeny" or a.kesz):
+                self.azonnal[sid] = False
+                _LOGGER.info("%s: az Azonnal visszaállt (%s)", i["nev"], "lefutott" if a.kesz else "elérte a célt")
             i["allapot"] = a.adat()
             i["vezerles"] = self.vezerles.get(sid, False)
             if i["tipus"] == "akku":
@@ -262,6 +295,9 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         negyedek=len(terv.negyedek), bekapcsolva=be, dt_s=dt_s, van_ar=van_ar)
         if a.latta_be:
             self._sikertelen.discard(sid)  # sikerült: egy újabb hibánál ismét szól
+        if a.uzenet == "sikertelen_ki":
+            _LOGGER.warning("%s: a kikapcsolás után a kapcsoló (%s) %d próbálkozás után is bekapcsolva maradt – feladja, "
+                            "kézi bekapcsolásnak veszi", i["nev"], eid, KI_PROBA + 1)
         if a.uzenet == "sikertelen" and sid not in self._sikertelen:
             self._sikertelen.add(sid)
             _LOGGER.warning("%s: a bekapcsolás után a kapcsoló (%s) %d percig nem jelzett vissza – sikertelennek veszi, "
@@ -273,6 +309,9 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
             i["miert"] = i.get("miert", "") + f" Nemrég kapcsolt ki: legalább {int(MIN_KI.total_seconds() // 60)} percig áll."
         i["miert"] = i.get("miert", "") + {"turelem": " Bekapcsolta, a kapcsoló visszajelzésére vár.",
                        "sikertelen": " A bekapcsolás nem sikerült (a kapcsoló nem jelzett vissza) – később újra próbálja.",
+                       "turelem_ki": " Kikapcsolta, a kapcsoló visszajelzésére vár.",
+                       "ki_ujra": " A kikapcsolás nem sikerült – újra próbálja.",
+                       "sikertelen_ki": " A kikapcsolás többszöri próbára sem sikerült – kézi bekapcsolásnak veszi.",
                        }.get(a.uzenet or "", "")
         if a.sajat:
             self._kw_most[sid] = kw_most if terv.most else float(d.get(CONF_KW) or 0)
@@ -304,6 +343,8 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if parancs == "be" and self._kapcsolo(sid)[1]:
                 # a kapcsoló már a parancs után visszajelzett: innentől a „ki” kézi közbenyúlás, nem sikertelen parancs
                 a.latta_be = True
+            if parancs == "ki" and self._kapcsolo(sid)[1] is False:
+                a.latta_ki = True  # a kikapcsolás rögtön látszik
             if parancs:
                 _LOGGER.info("%s: %s (%s)", i["nev"], parancs, eid)
         except Exception:  # noqa: BLE001 – egy eszköz hibája nem állítja meg a többit
