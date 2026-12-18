@@ -1,5 +1,9 @@
 # Változásnapló
 
+## Kártya – 2026-12-18
+
+Nem integráció-kiadás: a tárolóba került a **Ház és rezsi** irányítópult-kártya (`kartya/`, 1.5.0) vizuális szerkesztővel. Kézzel telepíthető, lásd [kartya/README.md](kartya/README.md).
+
 ## 0.3.0 – 2026-12-17
 
 Melegvíz: új eszköztípus, a **bojler** (villanybojler vagy melegvizes hőszivattyú).

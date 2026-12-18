@@ -59,6 +59,10 @@ Kézzel: a `custom_components/hu_energia_utemezo` mappát másold a Home Assista
 
 **Eszközök** (alfiók, *Eszköz hozzáadása*): név, típus (autótöltő / házi akku / átidőzíthető fogyasztó), teljesítmény, igény (kWh vagy töltöttség-szenzor + cél), határidő, megszakítható-e, és a kapcsoló, amit majd vezérel.
 
+## Ház és rezsi kártya
+
+A [`kartya/`](kartya/) mappában egy irányítópult-kártya, amely az ütemező, a Rezsikövető és a termosztátok adatait egy képernyőn mutatja: **Működés** (mi történik a házban) és **Költségek** (mibe kerül). Vizuális szerkesztővel, beállítás nélkül is működik. Telepítés és beállítás: [kartya/README.md](kartya/README.md).
+
 ## Biztonság
 
 - Új eszköznél a **Vezérlés ki** – addig csak javasol. Előbb nézd meg néhány napig, mit tenne (*Miért?*, *Következő indulás*).

@@ -21,6 +21,10 @@ Order every minute: protection limit → user constraint (Now, deadline) → sol
 
 HACS → *Custom repositories* → `https://github.com/Gyuszko55/hu-energia-utemezo`, type *Integration* → download → restart → *Settings → Devices & services → Add integration → Energia-ütemező*.
 
+## "Ház és rezsi" card
+
+The [`kartya/`](kartya/) folder holds a dashboard card (Hungarian UI) that shows the scheduler, Rezsikövető and your thermostats on one screen. It has a visual editor and works without any options. See [kartya/README.md](kartya/README.md).
+
 ## Safety
 
 New devices start with **Control off**. Only automate appliances that resume / start on their own after power returns. Do not put life-safety or frost-protection loads (fridge, freezer, circulation pump) under its control.
