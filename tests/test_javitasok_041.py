@@ -15,8 +15,8 @@ def _arak(n=40, ar=50.0):
 
 def test_ar_nelkul_hatarido_elott_tervez():
     t = tervez([], T0, [Eszkoz("a", "Autó", "auto", 7.4, 14.8, hatarido=H)])[0]
-    assert t.ok == "ar_nelkul" and t.most and len(t.negyedek) == 8 and t.koltseg_ft == 0 and t.atlag_ar is None
-    assert t.negyedek[0] == T0  # a legkorábbi negyedórák: a határidő biztosan meglegyen
+    assert t.ok == "ar_nelkul" and len(t.negyedek) == 8 and t.koltseg_ft == 0 and t.atlag_ar is None
+    assert t.negyedek[-1] + NEGYED == H and not t.most  # 0.4.2: a határidő előtti utolsó negyedórák, nem azonnal
 
 
 def test_ar_nelkul_hatarido_nelkul_nem_tervez():
