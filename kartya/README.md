@@ -4,6 +4,15 @@ Egy kártya, két oldallal: **Működés** (mi történik a házban) és **Költ
 
 Széles képernyőn két oszlop, telefonon két fül. Minden csempére koppintva felugró ablak nyílik a részletekkel és 24 órás grafikonnal. Ami a háztartásban nincs meg (például napelem vagy autótöltő), az halványan látszik, és a csempe megírja, mi kellene hozzá.
 
+![Ház és rezsi kártya széles képernyőn](kepek/szeles.png)
+
+<p>
+<img src="kepek/mobil.png" width="300" alt="Telefonon: két fül, Működés és Költségek">
+<img src="kepek/felugro.png" width="300" alt="Felugró ablak: fűtés és melegvíz, 24 órás grafikonnal">
+</p>
+
+*A képeken kitalált mintaadatok vannak (Minta-ház).*
+
 *English: see the end of this page.*
 
 ## Csempék

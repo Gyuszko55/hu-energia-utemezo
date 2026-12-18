@@ -63,6 +63,8 @@ Kézzel: a `custom_components/hu_energia_utemezo` mappát másold a Home Assista
 
 A [`kartya/`](kartya/) mappában egy irányítópult-kártya, amely az ütemező, a Rezsikövető és a termosztátok adatait egy képernyőn mutatja: **Működés** (mi történik a házban) és **Költségek** (mibe kerül). Vizuális szerkesztővel, beállítás nélkül is működik. Telepítés és beállítás: [kartya/README.md](kartya/README.md).
 
+<img src="kartya/kepek/szeles.png" width="640" alt="Ház és rezsi kártya (mintaadatokkal)">
+
 ## Biztonság
 
 - Új eszköznél a **Vezérlés ki** – addig csak javasol. Előbb nézd meg néhány napig, mit tenne (*Miért?*, *Következő indulás*).
