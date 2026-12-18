@@ -14,6 +14,9 @@ Szabályok:
 - 0.4.3: türelmi idő a bekapcsolás után. Amíg a kapcsoló vissza nem jelez, a „ki” állapot nem kézi közbenyúlás. Ha a
   türelmi idő végéig egyszer sem látszott bekapcsolva, a parancs sikertelen volt: nem közbenyúlás, a kikapcsolt idő
   letelte után újra próbálja. Kézi közbenyúlás csak az, ha bekapcsolva látta, és utána kikapcsolták.
+- 0.4.5: sikertelen kikapcsolás. Ha a saját „ki” után a türelmi idő végéig bekapcsolva marad, legfeljebb `KI_PROBA`-szor
+  újra kikapcsolja; utána feladja (kézi bekapcsolásnak veszi, és szól). Ha közben a terv szerint úgyis mennie kell,
+  visszaveszi (megint az övé).
 """
 
 from __future__ import annotations
@@ -25,6 +28,7 @@ NEGYED = timedelta(minutes=15)
 MIN_BE = timedelta(minutes=5)  # bekapcsolás után legalább ennyit megy
 MIN_KI = timedelta(minutes=5)  # kikapcsolás után legalább ennyit áll
 TURELEM = timedelta(minutes=2)  # ennyi ideje van a kapcsolónak visszajelezni a bekapcsolást
+KI_PROBA = 3  # 0.4.5: a sikertelen kikapcsolást ennyiszer próbálja újra
 
 
 @dataclass
@@ -39,6 +43,8 @@ class Allapot:
     valtas: datetime | None = None  # 0.4.3: az utolsó saját kapcsolás ideje
     valtas_be: bool = False  # az utolsó saját kapcsolás bekapcsolás volt-e
     latta_be: bool = False  # a saját bekapcsolás óta látszott-e bekapcsolva (visszajelzett)
+    latta_ki: bool = True  # 0.4.5: a saját kikapcsolás óta látszott-e kikapcsolva
+    ki_proba: int = 0  # 0.4.5: hányszor próbálta újra a kikapcsolást
     uzenet: str | None = field(default=None, compare=False)  # ebben a lépésben: "minido" | "turelem" | "sikertelen"
 
     def adat(self) -> dict:
@@ -47,7 +53,7 @@ class Allapot:
                 "kesz": self.kesz, "felulirva": self.felulirva,
                 "legionella": self.legionella.isoformat() if self.legionella else None,
                 "valtas": self.valtas.isoformat() if self.valtas else None, "valtas_be": self.valtas_be,
-                "latta_be": self.latta_be}
+                "latta_be": self.latta_be, "latta_ki": self.latta_ki, "ki_proba": self.ki_proba}
 
     @classmethod
     def betolt(cls, d: dict | None) -> Allapot:
@@ -56,7 +62,8 @@ class Allapot:
         sajat = bool(d.get("sajat"))
         return cls(sajat, ido("ciklus"), float(d.get("kesz_kwh") or 0), ido("fut_ig"), bool(d.get("kesz")),
                    bool(d.get("felulirva")), ido("legionella"), ido("valtas"), bool(d.get("valtas_be", sajat)),
-                   bool(d.get("latta_be", sajat)))  # 0.4.3 előtti mentés: ami az övé volt, az már visszajelzett
+                   bool(d.get("latta_be", sajat)),  # 0.4.3 előtti mentés: ami az övé volt, az már visszajelzett
+                   bool(d.get("latta_ki", True)), int(d.get("ki_proba") or 0))
 
 
 def uj_ciklus(a: Allapot, hatarido: datetime | None) -> None:
@@ -70,6 +77,8 @@ def _valt(a: Allapot, most: datetime, be: bool) -> None:
     a.valtas, a.valtas_be = most, be
     if be:
         a.latta_be = False
+    else:
+        a.latta_ki, a.ki_proba = False, 0
 
 
 def lepes(a: Allapot, most: datetime, *, terv_most: bool, kw_most: float, darabolhato: bool, negyedek: int,
@@ -93,6 +102,22 @@ def lepes(a: Allapot, most: datetime, *, terv_most: bool, kw_most: float, darabo
         if not darabolhato:
             a.kesz = True
         return None
+    if not a.sajat and not a.valtas_be and a.valtas is not None and not a.latta_ki:
+        if bekapcsolva is not True:
+            a.latta_ki = True  # kikapcsolva (vagy nem tudni, pl. nyomógomb): a „ki” rendben
+        elif darabolhato and terv_most and van_ar and not a.felulirva:
+            a.sajat, a.valtas_be, a.latta_be, a.latta_ki = True, True, True, True  # úgyis mennie kell: visszaveszi
+            return None
+        elif ota is not None and ota < turelem:
+            a.uzenet = "turelem_ki"  # a kapcsoló még nem jelzett vissza
+            return None
+        elif a.ki_proba < KI_PROBA:
+            a.ki_proba += 1
+            a.valtas, a.uzenet = most, "ki_ujra"
+            return "ki"
+        else:
+            a.latta_ki, a.uzenet = True, "sikertelen_ki"  # feladja: innentől kézi bekapcsolásként kezeli
+            return None
     if a.sajat and dt_s > 0:
         a.kesz_kwh += kw_most * dt_s / 3600
     if a.felulirva:

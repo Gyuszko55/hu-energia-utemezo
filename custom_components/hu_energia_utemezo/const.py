@@ -11,6 +11,8 @@ CONF_HAZ = "haz_teljesitmeny"  # a ház pillanatnyi teljesítménye (W vagy kW)
 CONF_FAZIS = "fazis"
 CONF_AMPER = "amper"  # kismegszakító fázisonként; 0 = nincs korlát
 CONF_ALAP_KW = "alap_kw"  # a ház várható alapterhelése a jövő negyedóráiban
+CONF_VETEL = "vetel"  # 0.4.5: a hálózatból most vett teljesítmény (W vagy kW) – részleges napelem-fedezethez
+CONF_HAZ_L = ("haz_l1", "haz_l2", "haz_l3")  # 0.4.5: fázisonkénti teljesítmény (3 fázisnál; mind a három kell)
 
 CONF_TIPUS = "tipus"  # auto | akku | fogyaszto
 CONF_KW = "teljesitmeny_kw"
@@ -31,6 +33,9 @@ CONF_HISZT = "hiszterezis"  # ennyivel a cél alatt kezd fűteni
 CONF_LEGIO = "legionella"  # heti legionella-ciklus
 CONF_LEGIO_C = "legionella_c"
 CONF_COP = "cop"  # villanybojler: 1; HMV-hőszivattyú: 2,5–4
+CONF_KOMFORT_C = "komfort_c"  # 0.4.5: ez alatt az ártól függetlenül fűt
+CONF_ESZK_FAZIS = "eszkoz_fazis"  # 0.4.5: 3f | l1 | l2 | l3 (csak 3 fázisú háznál)
+ESZK_FAZIS = {"3f": 0, "l1": 1, "l2": 2, "l3": 3}
 
 TIPUSOK = ("auto", "akku", "fogyaszto", "bojler")
 HATASFOK = {"auto": 0.9, "akku": 0.95, "fogyaszto": 1.0, "bojler": 0.95}  # töltési veszteség: a hálózatból vett / a tárolt

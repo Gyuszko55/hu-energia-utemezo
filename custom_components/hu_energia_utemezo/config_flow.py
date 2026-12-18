@@ -18,7 +18,7 @@ from .const import (
     CONF_ALAP_KW, CONF_AMPER, CONF_ARGORBE, CONF_CEL_SOC, CONF_DARABOLHATO, CONF_FAZIS, CONF_HATARIDO, CONF_HAZ,
     CONF_ARAM, CONF_KAPACITAS, CONF_KAPCSOLO, CONF_KW, CONF_KWH, CONF_MIN_SOC, CONF_SOC, CONF_TIPUS, CONF_TOBBLET, DOMAIN, ESZKOZ,
     CONF_HOMERO, CONF_LITER, CONF_CEL_C, CONF_HISZT, CONF_LEGIO, CONF_LEGIO_C, CONF_COP,
-    TIPUSOK,
+    CONF_ESZK_FAZIS, CONF_HAZ_L, CONF_KOMFORT_C, CONF_VETEL, ESZK_FAZIS, TIPUSOK,
 )
 
 
@@ -41,6 +41,8 @@ def _fo_sema(r: dict[str, Any]) -> vol.Schema:
             options=["1", "3"], mode=SelectSelectorMode.LIST, translation_key="fazis")),
         vol.Required(CONF_AMPER, default=r.get(CONF_AMPER, 0)): _szam(0, 125, 1, "A"),
         vol.Required(CONF_ALAP_KW, default=r.get(CONF_ALAP_KW, 0.5)): _szam(0, 30, 0.1, "kW"),
+        _opc(CONF_VETEL, r): EntitySelector(EntitySelectorConfig(domain="sensor", device_class="power")),
+        **{_opc(k, r): EntitySelector(EntitySelectorConfig(domain="sensor", device_class="power")) for k in CONF_HAZ_L},
     })
 
 
@@ -73,7 +75,8 @@ class UtemezoOptions(OptionsFlow):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
             # a kitörölt választható mező az opciókban üresen marad: a data-beli régit is felülírja
-            return self.async_create_entry(data={CONF_TOBBLET: "", CONF_HAZ: ""} | _tisztit(user_input))
+            return self.async_create_entry(data={CONF_TOBBLET: "", CONF_HAZ: "", CONF_VETEL: "", **dict.fromkeys(CONF_HAZ_L, "")}
+                                           | _tisztit(user_input))
         r = {**self.config_entry.data, **self.config_entry.options}
         return self.async_show_form(step_id="init", data_schema=_fo_sema(r))
 
@@ -124,6 +127,8 @@ class EszkozFlow(ConfigSubentryFlow):
             soc_ok = all(adat.get(k) for k in ((CONF_HOMERO, CONF_LITER, CONF_CEL_C) if self._tipus == "bojler"
                                                else (CONF_SOC, CONF_KAPACITAS, CONF_CEL_SOC)))
             hibak.update(self._kapcsolo_hiba(adat))
+            if adat.get(CONF_KOMFORT_C) and adat.get(CONF_CEL_C) and float(adat[CONF_KOMFORT_C]) >= float(adat[CONF_CEL_C]):
+                hibak[CONF_KOMFORT_C] = "komfort"
             if not soc_ok and not adat.get(CONF_KWH):
                 hibak["base"] = "nincs_igeny"
             elif not hibak:
@@ -148,12 +153,17 @@ class EszkozFlow(ConfigSubentryFlow):
             mezok[vol.Optional(CONF_LEGIO, default=r.get(CONF_LEGIO, True))] = BooleanSelector()
             mezok[vol.Optional(CONF_LEGIO_C, default=r.get(CONF_LEGIO_C, 65))] = _szam(55, 75, 1, "°C")
             mezok[vol.Optional(CONF_COP, default=r.get(CONF_COP, 1.0))] = _szam(1, 6, 0.1)
+            mezok[_opc(CONF_KOMFORT_C, r)] = _szam(20, 70, 1, "°C")
         if t == "akku":
             mezok[vol.Optional(CONF_MIN_SOC, default=r.get(CONF_MIN_SOC, 10))] = _szam(0, 90, 5, "%")
         mezok[_opc(CONF_KWH, r)] = _szam(0.1, 200, 0.1, "kWh")
         mezok[vol.Optional(CONF_HATARIDO, default=r.get(CONF_HATARIDO, "17:00:00" if t == "bojler" else "07:00:00"))] = TimeSelector()
         mezok[vol.Optional(CONF_DARABOLHATO, default=r.get(CONF_DARABOLHATO, t != "fogyaszto"))] = BooleanSelector()
         mezok[_opc(CONF_KAPCSOLO, r)] = EntitySelector(EntitySelectorConfig(domain=["switch", "input_boolean", "number", "input_number", "button", "input_button"]))
+        fo = {**self._get_entry().data, **self._get_entry().options}
+        if str(fo.get(CONF_FAZIS, "1")) == "3":
+            mezok[vol.Optional(CONF_ESZK_FAZIS, default=r.get(CONF_ESZK_FAZIS, "3f" if t == "auto" else "l1"))] = SelectSelector(
+                SelectSelectorConfig(options=list(ESZK_FAZIS), mode=SelectSelectorMode.LIST, translation_key="eszkoz_fazis"))
         if t == "auto":
             mezok[_opc(CONF_ARAM, r)] = EntitySelector(EntitySelectorConfig(domain=["number", "input_number"]))
         return self.async_show_form(step_id="reszletek", data_schema=vol.Schema(mezok), errors=hibak,

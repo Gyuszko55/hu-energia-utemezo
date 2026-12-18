@@ -11,14 +11,20 @@
           "haz_teljesitmeny": "House power now",
           "fazis": "Phases",
           "amper": "Main breaker per phase",
-          "alap_kw": "Expected base load"
+          "alap_kw": "Expected base load",
+          "vetel": "Grid import (now)",
+          "haz_l1": "Phase L1 power",
+          "haz_l2": "Phase L2 power",
+          "haz_l3": "Phase L3 power"
         },
         "data_description": {
           "argorbe": "The electricity account's price curve sensor (Rezsikövető 2.6.0+).",
           "tobblet": "Solar accounts only; optional.",
           "haz_teljesitmeny": "Used for the free capacity now; optional.",
           "amper": "0 = no limit. Limit = phases × amps × 230 V.",
-          "alap_kw": "Reserved for the rest of the house in future quarter-hours."
+          "alap_kw": "Reserved for the rest of the house in future quarter-hours.",
+          "vetel": "With solar: the power drawn from the grid now. Used to tell how much of a running device the sun covers when the surplus is zero, so it does not toggle.",
+          "haz_l1": "For 3 phases: all three phase meters are needed for the per-phase limit; optional."
         }
       }
     }
@@ -33,7 +39,15 @@
           "haz_teljesitmeny": "House power now",
           "fazis": "Phases",
           "amper": "Main breaker per phase",
-          "alap_kw": "Expected base load"
+          "alap_kw": "Expected base load",
+          "vetel": "Grid import (now)",
+          "haz_l1": "Phase L1 power",
+          "haz_l2": "Phase L2 power",
+          "haz_l3": "Phase L3 power"
+        },
+        "data_description": {
+          "vetel": "With solar: the power drawn from the grid now. Used to tell how much of a running device the sun covers when the surplus is zero, so it does not toggle.",
+          "haz_l1": "For 3 phases: all three phase meters are needed for the per-phase limit; optional."
         }
       }
     }
@@ -74,7 +88,9 @@
             "legionella": "Weekly legionella cycle",
             "legionella_c": "Legionella temperature",
             "cop": "COP",
-            "aram_entitas": "Charging current (car)"
+            "aram_entitas": "Charging current (car)",
+            "komfort_c": "Comfort minimum",
+            "eszkoz_fazis": "Phase"
           },
           "data_description": {
             "teljesitmeny_kw": "Power drawn from the grid while running.",
@@ -84,14 +100,17 @@
             "legionella": "Once a week heats to the legionella temperature if it was not reached in the last 7 days.",
             "cop": "Resistive heater: 1; heat-pump water heater: 2.5–4.",
             "aram_entitas": "The charger's current setting (A). When set, on/off goes through the Switch and this sets the power allowed by the limit.",
-            "kapcsolo": "On/off: switch, input_boolean or button. A charging current entity only if it can be set to 0."
+            "kapcsolo": "On/off: switch, input_boolean or button. A charging current entity only if it can be set to 0.",
+            "komfort_c": "If the water cools below this, it heats right away up to it regardless of price; empty: off.",
+            "eszkoz_fazis": "Which phase it is on (for the per-phase limit)."
           }
         }
       },
       "error": {
         "nincs_igeny": "Give a state-of-charge sensor (with capacity and target), for a water heater a thermometer (with volume and target), or a fixed demand.",
         "aram_kapcsolo": "With a charging current entity you also need the charger's on/off switch in the Switch field.",
-        "aram_min": "This charging current entity cannot go below a value above 0, so it cannot stop charging. Use the charger's on/off switch as Switch and put the current entity in Charging current."
+        "aram_min": "This charging current entity cannot go below a value above 0, so it cannot stop charging. Use the charger's on/off switch as Switch and put the current entity in Charging current.",
+        "komfort": "The comfort minimum must be below the target temperature."
       },
       "abort": {
         "reconfigure_successful": "Saved."
@@ -111,6 +130,14 @@
       "options": {
         "1": "Single phase",
         "3": "Three phase"
+      }
+    },
+    "eszkoz_fazis": {
+      "options": {
+        "3f": "Three-phase",
+        "l1": "L1",
+        "l2": "L2",
+        "l3": "L3"
       }
     }
   },
