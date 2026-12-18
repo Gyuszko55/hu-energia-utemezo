@@ -47,7 +47,7 @@ def test_tobblet_teli_korlat_nem_oszt_nullaval():
 
 
 def L(a, perc, **kw):
-    alap = dict(terv_most=True, kw_most=3.0, darabolhato=True, negyedek=4, bekapcsolva=True, dt_s=60, van_ar=True)
+    alap = dict(terv_most=True, kw_most=3.0, darabolhato=True, negyedek=4, bekapcsolva=True, dt_s=60, van_ar=True, turelem=timedelta(0))
     return lepes(a, T0 + timedelta(minutes=perc), **(alap | kw))
 
 

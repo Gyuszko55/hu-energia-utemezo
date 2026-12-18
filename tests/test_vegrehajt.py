@@ -9,7 +9,8 @@ H = datetime(2026, 12, 18, 7, 0)
 
 
 def L(a, perc, **kw):
-    alap = dict(terv_most=True, kw_most=3.0, darabolhato=True, negyedek=4, bekapcsolva=False, dt_s=60, van_ar=True)
+    # a 0.4.3-as türelmi idő nélkül: ezek a tesztek az alapszabályokat nézik (az újakat: test_javitasok_043)
+    alap = dict(terv_most=True, kw_most=3.0, darabolhato=True, negyedek=4, bekapcsolva=False, dt_s=60, van_ar=True, turelem=timedelta(0))
     return lepes(a, T0 + timedelta(minutes=perc), **(alap | kw))
 
 
@@ -28,7 +29,8 @@ def test_kezi_kozbenyulas_a_ciklus_vegeig():
     a = Allapot()
     uj_ciklus(a, H)
     assert L(a, 0) == "be"
-    assert L(a, 1, bekapcsolva=False) is None and a.felulirva and not a.sajat
+    assert L(a, 1, bekapcsolva=True) is None  # bekapcsolva látta
+    assert L(a, 2, bekapcsolva=False) is None and a.felulirva and not a.sajat
     assert L(a, 2) is None  # ugyanebben a ciklusban nem kapcsol újra
     uj_ciklus(a, H + timedelta(days=1))
     assert L(a, 3) == "be"
