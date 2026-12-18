@@ -48,4 +48,7 @@ async def _ujratolt(hass: HomeAssistant, entry: UtemezoEntry) -> None:
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: UtemezoEntry) -> bool:
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if ok:
+        await entry.runtime_data.ment_most()
+    return ok

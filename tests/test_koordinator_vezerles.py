@@ -1,0 +1,84 @@
+"""0.4.1: a koordinátor kapcsolása (Home Assistant kell hozzá; anélkül kihagyva)."""
+
+import asyncio
+import logging
+import sys
+from datetime import datetime
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+pytest.importorskip("homeassistant")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from custom_components.hu_energia_utemezo.koordinator import UtemezoKoordinator  # noqa: E402
+from custom_components.hu_energia_utemezo.motor.terv import Terv  # noqa: E402
+from custom_components.hu_energia_utemezo.motor.vegrehajt import Allapot  # noqa: E402
+
+MOST = datetime(2026, 12, 17, 22, 0)
+
+
+class Hass:
+    def __init__(self, allapotok):
+        self.hivasok = []
+        self.states = SimpleNamespace(get=lambda e: allapotok.get(e))
+        self.services = SimpleNamespace(async_call=self._hiv)
+
+    async def _hiv(self, dom, szolg, adat, blocking=False):
+        self.hivasok.append((dom, szolg, adat.get("value")))
+
+
+def St(state, **attr):
+    return SimpleNamespace(state=state, attributes=attr)
+
+
+def koord(adat, allapotok, vezerles):
+    k = object.__new__(UtemezoKoordinator)
+    k.hass = Hass(allapotok)
+    sub = SimpleNamespace(subentry_type="eszkoz", data=adat, title="Autó")
+    k.config_entry = SimpleNamespace(subentries={"s": sub}, data={"fazis": 1}, options={})
+    k.vezerles, k.allapot, k._kw_most, k._figyelmeztetve = vezerles, {"s": Allapot(sajat=True)}, {}, set()
+    return k
+
+
+def fut(k, terv):
+    asyncio.run(k._vegrehajt("s", {"nev": "Autó", "tipus": "auto"}, terv, MOST, 60.0, True))
+
+
+def test_vezerles_visszaallasa_elott_a_sajat_megmarad():
+    k = koord({"kapcsolo": "switch.t", "teljesitmeny_kw": 7.4}, {"switch.t": St("on")}, {})
+    fut(k, Terv("s", most=False))
+    assert k.allapot["s"].sajat and k.hass.hivasok == []
+    k.vezerles["s"] = True  # visszaállt: a terv szerint kikapcsolja, amit ő kapcsolt be
+    fut(k, Terv("s", most=False))
+    assert k.hass.hivasok == [("switch", "turn_off", None)] and not k.allapot["s"].sajat
+
+
+def test_aram_minimum_felett_nem_kezi_kozbenyulas_es_figyelmeztet(caplog):
+    allapot = {"number.aram": St("6", min=6, max=16)}
+    k = koord({"kapcsolo": "number.aram", "teljesitmeny_kw": 7.4}, allapot, {"s": True})
+    fut(k, Terv("s", [MOST], most=True, ok="legolcsobb", kw_negyed=[1.4]))
+    assert k.allapot["s"].sajat and not k.allapot["s"].felulirva  # 6 A-en tölt: nem „kikapcsolták”
+    with caplog.at_level(logging.WARNING):
+        fut(k, Terv("s", most=False))
+        fut(k, Terv("s", most=False))
+    assert sum("nem áll le" in r.message for r in caplog.records) == 1
+
+
+def test_kulon_toltoaram_kapcsoloval():
+    allapot = {"switch.t": St("off"), "number.aram": St("16", min=6, max=16)}
+    k = koord({"kapcsolo": "switch.t", "aram_entitas": "number.aram", "teljesitmeny_kw": 7.4}, allapot, {"s": True})
+    k.allapot["s"] = Allapot()
+    fut(k, Terv("s", [MOST], most=True, ok="legolcsobb", kw_negyed=[2.3]))
+    assert k.hass.hivasok == [("switch", "turn_on", None), ("number", "set_value", 10)]
+    allapot["switch.t"] = St("on")
+    k.hass.hivasok.clear()
+    fut(k, Terv("s", most=False))
+    assert k.hass.hivasok == [("switch", "turn_off", None)]  # a kapcsoló állítja le, nem az áram
+
+
+def test_ismeretlen_number_nem_dob_hibat(caplog):
+    k = koord({"kapcsolo": "number.aram", "teljesitmeny_kw": 7.4}, {"number.aram": St("unknown", min=0, max=16)}, {"s": True})
+    with caplog.at_level(logging.WARNING):
+        fut(k, Terv("s", [MOST], most=True, ok="legolcsobb", kw_negyed=[2.3]))
+    assert k.hass.hivasok == [] and not caplog.records  # ismeretlen állapotnál nem állít, és nem ír hibát a naplóba

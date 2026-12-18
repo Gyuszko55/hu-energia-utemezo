@@ -16,7 +16,7 @@ from homeassistant.helpers.selector import (
 
 from .const import (
     CONF_ALAP_KW, CONF_AMPER, CONF_ARGORBE, CONF_CEL_SOC, CONF_DARABOLHATO, CONF_FAZIS, CONF_HATARIDO, CONF_HAZ,
-    CONF_KAPACITAS, CONF_KAPCSOLO, CONF_KW, CONF_KWH, CONF_MIN_SOC, CONF_SOC, CONF_TIPUS, CONF_TOBBLET, DOMAIN, ESZKOZ,
+    CONF_ARAM, CONF_KAPACITAS, CONF_KAPCSOLO, CONF_KW, CONF_KWH, CONF_MIN_SOC, CONF_SOC, CONF_TIPUS, CONF_TOBBLET, DOMAIN, ESZKOZ,
     CONF_HOMERO, CONF_LITER, CONF_CEL_C, CONF_HISZT, CONF_LEGIO, CONF_LEGIO_C, CONF_COP,
     TIPUSOK,
 )
@@ -101,6 +101,19 @@ class EszkozFlow(ConfigSubentryFlow):
         self._nev, self._tipus = regi.title, regi.data.get(CONF_TIPUS, "fogyaszto")
         return await self.async_step_reszletek()
 
+    def _kapcsolo_hiba(self, adat: dict[str, Any]) -> dict[str, str]:
+        """A töltőáram-number csak akkor lehet egyben a be/ki kapcsoló, ha 0-ra is állítható (különben nem áll le)."""
+        kap, aram = adat.get(CONF_KAPCSOLO), adat.get(CONF_ARAM)
+        if aram and (not kap or kap.split(".")[0] in ("number", "input_number")):
+            return {CONF_ARAM: "aram_kapcsolo"}
+        if kap and kap.split(".")[0] in ("number", "input_number") and (st := self.hass.states.get(kap)) is not None:
+            try:
+                if float(st.attributes.get("min") or 0) > 0:
+                    return {CONF_KAPCSOLO: "aram_min"}
+            except (TypeError, ValueError):
+                pass
+        return {}
+
     async def async_step_reszletek(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         hibak: dict[str, str] = {}
         szerk = self.source == "reconfigure"
@@ -110,9 +123,10 @@ class EszkozFlow(ConfigSubentryFlow):
             nev = adat.pop("nev", self._nev)
             soc_ok = all(adat.get(k) for k in ((CONF_HOMERO, CONF_LITER, CONF_CEL_C) if self._tipus == "bojler"
                                                else (CONF_SOC, CONF_KAPACITAS, CONF_CEL_SOC)))
+            hibak.update(self._kapcsolo_hiba(adat))
             if not soc_ok and not adat.get(CONF_KWH):
                 hibak["base"] = "nincs_igeny"
-            else:
+            elif not hibak:
                 if szerk:
                     return self.async_update_and_abort(self._get_entry(), self._get_reconfigure_subentry(), title=nev, data=adat)
                 return self.async_create_entry(title=nev, data=adat)
@@ -140,5 +154,7 @@ class EszkozFlow(ConfigSubentryFlow):
         mezok[vol.Optional(CONF_HATARIDO, default=r.get(CONF_HATARIDO, "17:00:00" if t == "bojler" else "07:00:00"))] = TimeSelector()
         mezok[vol.Optional(CONF_DARABOLHATO, default=r.get(CONF_DARABOLHATO, t != "fogyaszto"))] = BooleanSelector()
         mezok[_opc(CONF_KAPCSOLO, r)] = EntitySelector(EntitySelectorConfig(domain=["switch", "input_boolean", "number", "input_number", "button", "input_button"]))
+        if t == "auto":
+            mezok[_opc(CONF_ARAM, r)] = EntitySelector(EntitySelectorConfig(domain=["number", "input_number"]))
         return self.async_show_form(step_id="reszletek", data_schema=vol.Schema(mezok), errors=hibak,
                                     description_placeholders={"nev": self._nev})

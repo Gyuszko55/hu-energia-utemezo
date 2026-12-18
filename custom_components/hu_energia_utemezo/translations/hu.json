@@ -55,7 +55,7 @@
         },
         "reszletek": {
           "title": "{nev}",
-          "description": "Autónál és akkunál a töltöttség-szenzorból számol; ha nincs, a fix igényből. A kapcsolót csak akkor kapcsolja, ha az eszköz Vezérlés kapcsolóját bekapcsolod (alapból ki: árnyéküzem). Kapcsoló, input_boolean, töltőáram (number, A) vagy nyomógomb lehet. Bojlernél a víz hőmérsékletéből, térfogatából és a célhőfokból számol.",
+          "description": "Autónál és akkunál a töltöttség-szenzorból számol; ha nincs, a fix igényből. A kapcsolót csak akkor kapcsolja, ha az eszköz Vezérlés kapcsolóját bekapcsolod (alapból ki: árnyéküzem). Kapcsoló, input_boolean vagy nyomógomb lehet; autónál a töltőáramot külön mezőben adhatod meg. Árgörbe nélkül csak határidős eszközt tervez (a legkorábbi negyedórákra), a többihez nem nyúl. Bojlernél a víz hőmérsékletéből, térfogatából és a célhőfokból számol.",
           "data": {
             "nev": "Név",
             "teljesitmeny_kw": "Teljesítmény",
@@ -73,7 +73,8 @@
             "hiszterezis": "Hiszterézis",
             "legionella": "Heti legionella-ciklus",
             "legionella_c": "Legionella-hőfok",
-            "cop": "COP (hatásfok-szorzó)"
+            "cop": "COP (hatásfok-szorzó)",
+            "aram_entitas": "Töltőáram (autó)"
           },
           "data_description": {
             "teljesitmeny_kw": "Amennyit menet közben a hálózatból vesz.",
@@ -81,12 +82,16 @@
             "darabolhato": "Töltő, akku: igen; mosógép, mosogatógép: nem.",
             "hiszterezis": "Ennyivel a cél alatt kezd újra fűteni.",
             "legionella": "Hetente egyszer a legionella-hőfokra fűt, ha az elmúlt 7 napban nem érte el.",
-            "cop": "Villanybojler: 1; melegvizes hőszivattyú: 2,5–4."
+            "cop": "Villanybojler: 1; melegvizes hőszivattyú: 2,5–4.",
+            "aram_entitas": "A töltő áramerősség-állítója (A). Megadva a be/ki a Kapcsolóval megy, a korlát szerinti teljesítményt pedig ez állítja.",
+            "kapcsolo": "Be/ki: kapcsoló, input_boolean vagy nyomógomb. Töltőáram-entitás csak akkor, ha 0-ra is állítható."
           }
         }
       },
       "error": {
-        "nincs_igeny": "Adj meg töltöttség-szenzort (kapacitással és céllal), bojlernél hőmérőt (térfogattal és célhőfokkal), vagy fix igényt."
+        "nincs_igeny": "Adj meg töltöttség-szenzort (kapacitással és céllal), bojlernél hőmérőt (térfogattal és célhőfokkal), vagy fix igényt.",
+        "aram_kapcsolo": "A töltőáram mellé a töltő be/ki kapcsolója is kell a Kapcsoló mezőben.",
+        "aram_min": "Ennek a töltőáram-entitásnak a minimuma 0-nál nagyobb, ezzel a töltés nem állítható le. Kapcsolónak a töltő be/ki kapcsolóját add meg, az áramot a Töltőáram mezőben."
       },
       "abort": {
         "reconfigure_successful": "Elmentve."

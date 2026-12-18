@@ -6,7 +6,7 @@
 
 Megtervezi, mikor töltsön az elektromos autó, mikor töltsön vagy merítsen a házi akku, mikor fűtsön a bojler, és mikor induljon egy átidőzíthető fogyasztó (mosogatógép, szárító). Az árat a [Rezsikövető](https://github.com/Gyuszko55/ha-energia-elszamolas-hu) Árgörbe szenzorából veszi, a napelem-többletet a Rezsikövető Napelem-többlet szenzorából.
 
-**Alapból árnyéküzemben fut:** tervez, megmutatja, mit tenne és miért, de **semmit nem kapcsol**. Eszközönként a **Vezérlés** kapcsolóval kapcsolható be a valódi kapcsolás (0.2): kapcsoló, input_boolean, töltőáram (A) vagy nyomógomb. Csak azt kapcsolja ki, amit ő kapcsolt be; kézi közbenyúlás után a határidőig nem nyúl az eszközhöz.
+**Alapból árnyéküzemben fut:** tervez, megmutatja, mit tenne és miért, de **semmit nem kapcsol**. Eszközönként a **Vezérlés** kapcsolóval kapcsolható be a valódi kapcsolás (0.2): kapcsoló, input_boolean vagy nyomógomb; autónál a töltőáram (A) külön mezőben, a be/ki ilyenkor is a kapcsolóval megy. Csak azt kapcsolja ki, amit ő kapcsolt be; kézi közbenyúlás után a határidőig nem nyúl az eszközhöz. Árgörbe nélkül a határidős eszközt a legkorábbi negyedórákban indítja, a többihez nem nyúl.
 
 ## Mit tud
 

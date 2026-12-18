@@ -1,5 +1,17 @@
 # Változásnapló
 
+## 0.4.1 – 2026-12-18
+
+Javítások a valódi kapcsoláshoz (Vezérlés). Átnézés alapján; minden pontra teszt.
+
+- **Újraindítás és újratöltés után** kikapcsolja, amit ő kapcsolt be. Eddig az első frissítés még a Vezérlés kapcsoló visszaállása előtt futott, ezért elfelejtette, hogy ő kapcsolta be, és az eszköz bekapcsolva maradt. Újratöltéskor az állapotot azonnal menti (eddig a késleltetett mentés elveszhetett).
+- **Töltőáram külön mezőben** (autó): a be/ki a Kapcsolóval megy, a korlát szerinti áramot a Töltőáram állítja. Eddig a „ki” csak a minimumra (tipikusan 6 A) állított, így az autó tovább töltött. Ha a Kapcsoló maga egy 0-nál nagyobb minimumú áram-entitás, az űrlap nem engedi, a meglévő beállításnál pedig figyelmeztet a naplóban.
+- **Nincs hamis kézi közbenyúlás** a minimum áramon töltésnél: ilyenkor a kapcsolóállapot „nem tudni”.
+- **A korlát számol a futó, nem megszakítható géppel**: a futása végéig foglalja a következő negyedórákat. A saját eszközöket a tervezett (nem a névleges) teljesítménnyel vonja le a házmérőből.
+- **Árgörbe nélkül**: határidős eszköz egyenletes árral, a legkorábbi negyedórákban megy („határidő miatt, árgörbe nélkül”), hogy meglegyen. Ha nincs határidő, vagy nincs töltöttség-adat, nem kapcsol se be, se ki: ami megy, megy tovább (eddig kikapcsolta).
+- A tervező nem oszt nullával, ha a mostani negyedórában nincs szabad teljesítmény és van napelem-többlet (eddig az egész frissítés elszállt).
+- Kártya 1.8.1: az új Töltőáram mező a Vezérlés csoportban.
+
 ## 0.4.0 – 2026-12-18
 
 Egy telepítés: az integráció hozza és betölti a **Ház és rezsi** irányítópult-kártyát.

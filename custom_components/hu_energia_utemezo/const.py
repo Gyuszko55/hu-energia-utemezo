@@ -21,7 +21,8 @@ CONF_CEL_SOC = "cel_soc"
 CONF_MIN_SOC = "min_soc"
 CONF_HATARIDO = "hatarido"  # napi időpont, HH:MM:SS
 CONF_DARABOLHATO = "darabolhato"
-CONF_KAPCSOLO = "kapcsolo"  # 0.1-ben nem kapcsol (árnyéküzem) – csak feljegyzi
+CONF_KAPCSOLO = "kapcsolo"  # be/ki: switch, input_boolean, nyomógomb vagy (régi mód) töltőáram-number
+CONF_ARAM = "aram_entitas"  # 0.4.1, autó: a töltőáram (number, A) – a be/ki ilyenkor a kapcsolóval megy
 # 0.3: bojler (villanybojler vagy HMV-hőszivattyú)
 CONF_HOMERO = "homero"  # a víz hőmérséklete (°C)
 CONF_LITER = "liter"  # tartály térfogata

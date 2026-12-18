@@ -6,6 +6,8 @@ Szabályok:
   az eszközhöz.
 - A nem megszakítható fogyasztó (mosogatógép) egyszer indul, és a futás végéig megy; utána a ciklus végéig kész.
 - Fix igénynél (töltöttség-szenzor nélkül) a ténylegesen bekapcsolt idő × teljesítmény csökkenti a hátralévő igényt.
+- Érvényes terv nélkül (`van_ar` hamis: nincs árgörbe és határidő, vagy nincs töltöttség-adat) nem kapcsol se be, se ki:
+  ami megy, megy tovább. A nem megszakítható futás vége ettől függetlenül kikapcsol.
 """
 
 from __future__ import annotations
@@ -78,7 +80,7 @@ def lepes(a: Allapot, most: datetime, *, terv_most: bool, kw_most: float, darabo
             return None
         a.sajat = True
         return "be"
-    if not terv_most and a.sajat:
+    if not terv_most and a.sajat and van_ar:
         a.sajat = False
         return "ki"
     return None

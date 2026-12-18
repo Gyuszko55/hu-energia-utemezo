@@ -24,7 +24,7 @@
  * kep: /hu_energia_utemezo/haz.jpg       # fotó a házrajz helyett (nem kötelező)
  * teljes: true                          # önálló dashboard (panel nézet): teljes magasság, középre igazítva
  */
-const VERZIO = "1.8.0";
+const VERZIO = "1.8.1";
 const FRISSITES_MS = 5 * 60 * 1000;
 
 const ft = (v) => (v === null || v === undefined || isNaN(v) ? "–" : Math.round(Number(v)).toLocaleString("hu-HU") + " Ft");
@@ -122,7 +122,7 @@ function oszlopGraf(pontok, most) {
 }
 
 const TARIFA = { "villany/a1": "A1", "villany/a2": "A2", "villany/d": "D", "villany/h": "H", "villany/geo": "GEO" };
-const OK = { azonnal: "azonnal (kézzel kérve)", tobblet: "napelem-többletből", legolcsobb: "a legolcsóbb negyedórákban", hatarido: "határidő miatt", nem_fer: "nem fér bele a korlátba", nincs_ar: "nincs árgörbe", nincs_igeny: "nincs igény", nincs_soc: "nincs töltöttség-adat", fut: "fut" };
+const OK = { azonnal: "azonnal (kézzel kérve)", tobblet: "napelem-többletből", legolcsobb: "a legolcsóbb negyedórákban", hatarido: "határidő miatt", nem_fer: "nem fér bele a korlátba", nincs_ar: "nincs árgörbe", ar_nelkul: "határidő miatt, árgörbe nélkül", nincs_igeny: "nincs igény", nincs_soc: "nincs töltöttség-adat", fut: "fut" };
 const HVAC = { heating: "fűt", idle: "nem fűt", off: "ki", cooling: "hűt", drying: "szárít", fan: "ventilátor" };
 /* 1.4.1: ha a termosztát nem ad hvac_action-t, az üzemmódja (state) magyarul */
 const MOD = { heat: "fűtés be", cool: "hűtés be", heat_cool: "fűtés-hűtés", auto: "automatikus", off: "ki", dry: "szárítás", fan_only: "ventilátor" };
@@ -149,7 +149,7 @@ const SZERK = {
 };
 const TIKON = { auto: "mdi:car-electric", akku: "mdi:home-battery", fogyaszto: "mdi:washing-machine", bojler: "mdi:water-boiler" };
 const UCSOP = [["Alapadatok", ["nev", "tipus", "teljesitmeny_kw", "hatarido", "darabolhato"]], ["Igény", ["soc_entitas", "kapacitas_kwh", "cel_soc", "min_soc", "igeny_kwh"]],
-  ["Víz", ["homero", "liter", "cel_c", "hiszterezis", "legionella", "legionella_c", "cop"]], ["Vezérlés", ["kapcsolo"]]];
+  ["Víz", ["homero", "liter", "cel_c", "hiszterezis", "legionella", "legionella_c", "cop"]], ["Vezérlés", ["kapcsolo", "aram_entitas"]]];
 const KOZMU = { villany: "villany", gaz: "gáz", viz: "víz", hulladek: "szemét", tavkozles: "távközlés", tavho: "távhő", csatorna: "csatorna" };
 
 class EnergiaKozpontKartya extends HTMLElement {

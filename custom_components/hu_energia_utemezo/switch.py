@@ -34,9 +34,11 @@ class Azonnal(EszkozEntitas, SwitchEntity, RestoreEntity):
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
-        if (r := await self.async_get_last_state()) is not None and r.state == "on":
-            self._tar[self.sid] = True
-            await self.coordinator.async_request_refresh()
+        # mindig beírja (ki is): a koordinátor ebből tudja, hogy az állapot már visszaállt – addig a `sajat` jelzőhöz
+        # nem nyúl (különben indulás után a bekapcsolt eszközt kéziként kezelné, és nem kapcsolná ki)
+        r = await self.async_get_last_state()
+        self._tar[self.sid] = r is not None and r.state == "on"
+        await self.coordinator.async_request_refresh()
 
     @property
     def is_on(self) -> bool:

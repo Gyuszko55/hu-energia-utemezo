@@ -1,4 +1,4 @@
-"""Percenként (és az árgörbe változásakor) újratervez minden eszközt. Árnyéküzem: semmit nem kapcsol."""
+"""Percenként (és az árgörbe változásakor) újratervez minden eszközt; bekapcsolt Vezérlésnél kapcsol is."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    CONF_ALAP_KW, CONF_AMPER, CONF_ARGORBE, CONF_CEL_SOC, CONF_DARABOLHATO, CONF_FAZIS, CONF_HATARIDO, CONF_HAZ,
+    CONF_ALAP_KW, CONF_AMPER, CONF_ARAM, CONF_ARGORBE, CONF_CEL_SOC, CONF_DARABOLHATO, CONF_FAZIS, CONF_HATARIDO, CONF_HAZ,
     CONF_KAPACITAS, CONF_KAPCSOLO, CONF_KW, CONF_KWH, CONF_MIN_SOC, CONF_SOC, CONF_TIPUS, CONF_TOBBLET, DOMAIN, ESZKOZ, FRISSITES_MP,
     HATASFOK, CONF_HOMERO, CONF_LITER, CONF_CEL_C, CONF_HISZT, CONF_LEGIO, CONF_LEGIO_C, CONF_COP,
 )
@@ -60,13 +60,22 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.allapot: dict[str, Allapot] = {}
         self._tar = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
         self._utolso: datetime | None = None
+        self._kw_most: dict[str, float] = {}  # amennyivel a sajátként bekapcsolt eszköz most tervezetten megy
+        self._figyelmeztetve: set[str] = set()
 
     async def betolt(self) -> None:
         d = await self._tar.async_load() or {}
         self.allapot = {sid: Allapot.betolt(a) for sid, a in (d.get("allapot") or {}).items()}
 
+    def _adat(self) -> dict[str, Any]:
+        return {"allapot": {sid: a.adat() for sid, a in self.allapot.items()}}
+
     def _ment(self) -> None:
-        self._tar.async_delay_save(lambda: {"allapot": {sid: a.adat() for sid, a in self.allapot.items()}}, 5)
+        self._tar.async_delay_save(self._adat, 5)
+
+    async def ment_most(self) -> None:
+        """Újratöltés/leállítás előtt: a késleltetett mentés ne vesszen el (a `sajat` jelző kell az új példánynak)."""
+        await self._tar.async_save(self._adat())
 
     @property
     def beall(self) -> dict[str, Any]:
@@ -114,10 +123,24 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
         korlat = self.korlat_kw()
         dt_s = (most - self._utolso).total_seconds() if self._utolso else 0.0
         self._utolso = most
-        # a saját (ütemező által bekapcsolt) eszközök teljesítménye a házmérőben már benne van: nem foglal kétszer
+        # A saját (ütemező által bekapcsolt), újratervezett eszközök teljesítménye a házmérőben már benne van: nem foglal
+        # kétszer – a mostani tervezett teljesítményükkel vonjuk le. A futó, nem megszakítható gép a mérőben marad, és a
+        # futása végéig a következő negyedórákat is foglalja (a tervező nem tervezi újra, ezért máshogy nem számolna vele).
+        t0 = negyed_kezdete(most)
+        foglalas: dict[datetime, float] = {}
+        levon = 0.0
+        for sid, s in self.eszkozok().items():
+            a = self.allapot.get(sid, Allapot())
+            kw = float(s.data.get(CONF_KW) or 0)
+            if a.fut_ig is not None:
+                t = t0 + NEGYED
+                while t < a.fut_ig:
+                    foglalas[t] = foglalas.get(t, 0.0) + kw
+                    t += NEGYED
+            elif a.sajat:
+                levon += self._kw_most.get(sid, kw)
         if haz_kw is not None:
-            haz_kw = max(haz_kw - sum(float(s.data.get(CONF_KW) or 0) for sid, s in self.eszkozok().items()
-                                      if self.allapot.get(sid, Allapot()).sajat), 0.0)
+            haz_kw = max(haz_kw - levon, 0.0)
         eszk: list[Eszkoz] = []
         info: dict[str, dict[str, Any]] = {}
         for sid, sub in self.eszkozok().items():
@@ -159,7 +182,8 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                                min_kw=MIN_TOLTO_KW if tipus == "auto" else None))
         tervek = {t.azon: t for t in tervez(arak, most, eszk, korlat_kw=korlat, alap_kw=float(b.get(CONF_ALAP_KW) or 0),
                                              most_haz_kw=haz_kw, tobblet_kw=tobblet_kw,
-                                             tobblet_ar=None if tobblet_ar is None else float(tobblet_ar))}
+                                             tobblet_ar=None if tobblet_ar is None else float(tobblet_ar),
+                                             foglalas=foglalas)}
         ki: dict[str, Any] = {}
         for sid, i in info.items():
             a = self.allapot[sid]
@@ -183,7 +207,8 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 i["miert"] = f"{i['nev']}: lefutott – a következő ciklusban (a határidő után) indulhat újra."
             if a.felulirva:
                 i["miert"] += " Kézzel közbenyúltak: a határidőig nem kapcsol."
-            await self._vegrehajt(sid, i, terv, most, dt_s, bool(arak))
+            # érvényes terv: van ár, vagy ár nélkül a határidő miatt tervezett; különben nem kapcsol se be, se ki
+            await self._vegrehajt(sid, i, terv, most, dt_s, terv.ok not in ("nincs_ar", "nincs_soc"))
             i["allapot"] = a.adat()
             i["vezerles"] = self.vezerles.get(sid, False)
             if i["tipus"] == "akku":
@@ -205,7 +230,9 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return eid, st.state == "on", st
         if dom in ("number", "input_number"):
             try:
-                return eid, float(st.state) > float(st.attributes.get("min", 0)), st
+                lo = float(st.attributes.get("min") or 0)
+                # 0 feletti minimumnál a minimumon töltés és a „ki” nem különböztethető meg: nem tudni (nem kézi közbenyúlás)
+                return eid, (float(st.state) > lo) if lo <= 0 else None, st
             except (TypeError, ValueError):
                 return eid, None, st
         return eid, None, st  # nyomógomb: nincs állapota
@@ -214,6 +241,8 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """0.2: valódi kapcsolás – csak bekapcsolt Vezérlésnél és beállított kapcsolónál."""
         a = self.allapot[sid]
         d = self.eszkozok()[sid].data
+        if sid not in self.vezerles:
+            return  # a Vezérlés kapcsoló még nem állt vissza (indulás, újratöltés): a `sajat` jelzőhöz nem nyúl
         eid, be, st = self._kapcsolo(sid)
         if not self.vezerles.get(sid) or not eid:
             if a.sajat and not self.vezerles.get(sid):
@@ -225,26 +254,49 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
         parancs = lepes(a, most, terv_most=terv.most, kw_most=kw_most if a.sajat else 0.0,
                         darabolhato=bool(d.get(CONF_DARABOLHATO, i["tipus"] != "fogyaszto")),
                         negyedek=len(terv.negyedek), bekapcsolva=be, dt_s=dt_s, van_ar=van_ar)
+        if a.sajat:
+            self._kw_most[sid] = kw_most if terv.most else float(d.get(CONF_KW) or 0)
+        else:
+            self._kw_most.pop(sid, None)
         dom = eid.split(".")[0]
+        aram = d.get(CONF_ARAM)
         try:
-            if dom in ("number", "input_number"):
-                fazis = int(self.beall.get(CONF_FAZIS) or 1)
-                lo, hi = st.attributes.get("min"), st.attributes.get("max")
+            if dom in ("number", "input_number"):  # régi mód: a töltőáram egyben a be/ki
+                lo = st.attributes.get("min")
                 if parancs == "ki":
+                    if float(lo or 0) > 0 and sid not in self._figyelmeztetve:
+                        self._figyelmeztetve.add(sid)
+                        _LOGGER.warning("%s: a töltőáram (%s) minimuma %s A – ezzel a töltés nem áll le. Add meg a töltő "
+                                        "be/ki kapcsolóját Kapcsolónak, az áramot a Töltőáram mezőben.", i["nev"], eid, lo)
                     await self.hass.services.async_call(dom, "set_value", {"entity_id": eid, "value": lo or 0}, blocking=True)
                 elif parancs == "be" or (a.sajat and terv.most):
-                    cel = aram_a(kw_most, fazis, lo, hi)
-                    if parancs == "be" or abs(float(st.state) - cel) >= 1:
-                        await self.hass.services.async_call(dom, "set_value", {"entity_id": eid, "value": cel}, blocking=True)
-            elif parancs and dom in ("switch", "input_boolean"):
-                await self.hass.services.async_call(dom, "turn_on" if parancs == "be" else "turn_off", {"entity_id": eid},
-                                                    blocking=True)
-            elif parancs == "be" and dom in ("button", "input_button"):
-                await self.hass.services.async_call(dom, "press", {"entity_id": eid}, blocking=True)
+                    await self._aram(eid, kw_most, parancs == "be")
+            else:
+                if parancs and dom in ("switch", "input_boolean"):
+                    await self.hass.services.async_call(dom, "turn_on" if parancs == "be" else "turn_off",
+                                                        {"entity_id": eid}, blocking=True)
+                elif parancs == "be" and dom in ("button", "input_button"):
+                    await self.hass.services.async_call(dom, "press", {"entity_id": eid}, blocking=True)
+                if aram and a.sajat and terv.most:  # külön töltőáram: a kapcsoló mellett a teljesítményt is állítja
+                    await self._aram(aram, kw_most, parancs == "be")
             if parancs:
                 _LOGGER.info("%s: %s (%s)", i["nev"], parancs, eid)
         except Exception:  # noqa: BLE001 – egy eszköz hibája nem állítja meg a többit
             _LOGGER.warning("%s: a kapcsolás nem sikerült (%s)", i["nev"], eid, exc_info=True)
+
+    async def _aram(self, eid: str, kw: float, mindenkepp: bool) -> None:
+        """A töltőáram (number) beállítása a tervezett teljesítményhez; csak ha legalább 1 A-rel eltér."""
+        st = self.hass.states.get(eid)
+        if st is None or st.state in ("unavailable", "unknown"):
+            return
+        lo, hi = st.attributes.get("min"), st.attributes.get("max")
+        cel = aram_a(kw, int(self.beall.get(CONF_FAZIS) or 1), lo, hi)
+        try:
+            eltér = abs(float(st.state) - cel) >= 1
+        except (TypeError, ValueError):
+            eltér = True
+        if mindenkepp or eltér:
+            await self.hass.services.async_call(eid.split(".")[0], "set_value", {"entity_id": eid, "value": cel}, blocking=True)
 
     def valasz(self) -> dict[str, Any]:
         """A `terv` szolgáltatás válasza: a teljes terv, negyedórákkal."""
