@@ -20,8 +20,8 @@ from .const import (
     HATASFOK, CONF_HOMERO, CONF_LITER, CONF_CEL_C, CONF_HISZT, CONF_LEGIO, CONF_LEGIO_C, CONF_COP,
 )
 from .motor.terv import (
-    NEGYED, Ar, Eszkoz, Terv, akku_mod, bojler_cel, bojler_igeny_kwh, igeny_kwh, indoklas, kovetkezo_hatarido, negyed_kezdete,
-    tervez,
+    NEGYED, Ar, Eszkoz, Terv, akku_mod, bojler_cel, bojler_igeny_kwh, futo_foglalas, igeny_kwh, indoklas, kovetkezo_hatarido,
+    negyed_kezdete, tervez,
 )
 from .motor.vegrehajt import Allapot, aram_a, lepes, uj_ciklus
 
@@ -133,10 +133,9 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
             a = self.allapot.get(sid, Allapot())
             kw = float(s.data.get(CONF_KW) or 0)
             if a.fut_ig is not None:
-                t = t0 + NEGYED
-                while t < a.fut_ig:
-                    foglalas[t] = foglalas.get(t, 0.0) + kw
-                    t += NEGYED
+                # házmérő nélkül a mostani negyedórát is foglalja (nincs mérés, amelyben benne lenne)
+                for t, p in futo_foglalas(t0, a.fut_ig, kw, haz_kw is None).items():
+                    foglalas[t] = foglalas.get(t, 0.0) + p
             elif a.sajat:
                 levon += self._kw_most.get(sid, kw)
         if haz_kw is not None:
@@ -272,13 +271,15 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 elif parancs == "be" or (a.sajat and terv.most):
                     await self._aram(eid, kw_most, parancs == "be")
             else:
+                if aram and parancs == "be":  # előbb az áram, aztán a bekapcsolás: ne induljon a korábbi (nagyobb) árammal
+                    await self._aram(aram, kw_most, True)
                 if parancs and dom in ("switch", "input_boolean"):
                     await self.hass.services.async_call(dom, "turn_on" if parancs == "be" else "turn_off",
                                                         {"entity_id": eid}, blocking=True)
                 elif parancs == "be" and dom in ("button", "input_button"):
                     await self.hass.services.async_call(dom, "press", {"entity_id": eid}, blocking=True)
-                if aram and a.sajat and terv.most:  # külön töltőáram: a kapcsoló mellett a teljesítményt is állítja
-                    await self._aram(aram, kw_most, parancs == "be")
+                if aram and parancs != "be" and a.sajat and terv.most:  # menet közben: követi a korlát szerinti áramot
+                    await self._aram(aram, kw_most, False)
             if parancs:
                 _LOGGER.info("%s: %s (%s)", i["nev"], parancs, eid)
         except Exception:  # noqa: BLE001 – egy eszköz hibája nem állítja meg a többit

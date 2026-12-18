@@ -1,5 +1,14 @@
 # Változásnapló
 
+## 0.4.2 – 2026-12-18
+
+Javítások a 0.4.1 átnézése alapján.
+
+- **Árgörbe nélkül** a határidős eszköz a határidő előtti utolsó szabad negyedórákban megy (eddig a legkorábbiakban). Így egy rövid árkiesés (újraindítás, a Rezsikövető frissítése) nem indít el azonnal mindent – a nem megszakítható gépet sem –, a határidő viszont meglesz.
+- **Házmérő nélkül** a futó, nem megszakítható gép a mostani negyedórát is foglalja a korlátból (eddig csak a következőktől).
+- **Külön töltőáramnál** bekapcsoláskor előbb az áramot állítja, utána kapcsol be (eddig fordítva: pár másodpercig a korábbi árammal tölthetett).
+- CI: a koordinátor tesztjei is futnak (Home Assistant telepítve a tesztfutáshoz).
+
 ## 0.4.1 – 2026-12-18
 
 Javítások a valódi kapcsoláshoz (Vezérlés). Átnézés alapján; minden pontra teszt.

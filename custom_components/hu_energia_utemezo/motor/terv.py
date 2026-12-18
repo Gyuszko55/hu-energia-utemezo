@@ -87,7 +87,8 @@ def tervez(arak: list[Ar], most: datetime, eszkozok: list[Eszkoz], *, korlat_kw:
     """Minden eszköz terve. korlat_kw: a kismegszakító-határ (kW) – a jövő negyedóráiban alap_kw, a mostaniban a mért
     házfogyasztás foglalja. A most mért többlet a mostani negyedórát olcsóbbá teszi (a többlet értéke az átvételi ár).
     foglalas: negyedóránként már lekötött teljesítmény (a futó, nem megszakítható gép a futása végéig).
-    Árgörbe nélkül a határidős eszköz egyenletes árral tervez (a legkorábbi negyedórák): a határidő előbbre való."""
+    Árgörbe nélkül a határidős eszköz a határidő előtti utolsó szabad negyedórákban megy: a határidő meglegyen, de egy
+    rövid árkiesés (újraindítás, a Rezsikövető frissítése) ne indítson el azonnal mindent."""
     t0 = negyed_kezdete(most)
     ar: dict[datetime, float] = {p.tol: p.ar for p in arak if p.ar is not None and p.tol >= t0}
     # A mostani negyedóra: a görbe az aktuálisat a kezdetével adja; ha a görbe a mostani negyed előtt kezdődött, az is jó.
@@ -121,8 +122,9 @@ def tervez(arak: list[Ar], most: datetime, eszkozok: list[Eszkoz], *, korlat_kw:
                 terv.hiany_kwh = round(e.igeny_kwh, 3)
                 ki.append(terv)
                 continue
-            # nincs árgörbe, de határidő van: egyenletes ár – a legkorábbi szabad negyedórák, hogy meglegyen
-            ar_e = {t0 + NEGYED * k: 0.0 for k in range(math.ceil((e.hatarido - t0) / NEGYED))}
+            # nincs árgörbe, de határidő van: a később kezdődő negyedóra az „olcsóbb” – így a határidő előtti utolsó
+            # szabad negyedórákat választja (meglesz, de csak akkor indul most, ha másképp már nem férne bele)
+            ar_e = {t0 + NEGYED * k: float(-k) for k in range(math.ceil((e.hatarido - t0) / NEGYED))}
         modul = e.darabolhato and e.min_kw is not None and e.min_kw < e.kw
         also = e.min_kw if modul else e.kw
 
@@ -229,6 +231,17 @@ def igeny_kwh(tipus: str, *, soc: float | None, cel_soc: float | None, kapacitas
     return fix_kwh
 
 
+def futo_foglalas(t0: datetime, fut_ig: datetime, kw: float, mostanit_is: bool) -> dict[datetime, float]:
+    """A futó, nem megszakítható gép a futása végéig foglalja a negyedórákat. A mostanit csak házmérő nélkül
+    (mostanit_is): mérővel a gép a mért házfogyasztásban már benne van."""
+    ki: dict[datetime, float] = {}
+    t = t0 if mostanit_is else t0 + NEGYED
+    while t < fut_ig:
+        ki[t] = kw
+        t += NEGYED
+    return ki
+
+
 VIZ_KWH_PER_L_K = 0.001163  # 1 liter víz 1 °C-kal melegítése
 
 
@@ -263,7 +276,10 @@ def indoklas(terv: Terv, nev: str, hatarido: datetime | None = None) -> str:
     if terv.ok == "nincs_ar":
         return f"{nev}: nincs árgörbe és határidő – nem tervez, a kapcsolóhoz nem nyúl."
     if terv.ok == "ar_nelkul":
-        return f"{nev}: nincs árgörbe – a határidő miatt ár nélkül, a legkorábbi szabad negyedórákban megy."
+        hat = f" ({_ido(hatarido)})" if hatarido else ""
+        if terv.most:
+            return f"{nev}: nincs árgörbe – a határidő{hat} miatt most kell mennie."
+        return f"{nev}: nincs árgörbe – vár {_ido(terv.kezdes)}-ig, a határidő{hat} előtti utolsó szabad negyedórákban megy."
     hat = f" {_ido(hatarido)}-ig" if hatarido else ""
     if terv.ok == "azonnal":
         return f"{nev}: azonnal – kézi kérésre most indul, {ft}."

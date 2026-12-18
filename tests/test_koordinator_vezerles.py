@@ -70,7 +70,7 @@ def test_kulon_toltoaram_kapcsoloval():
     k = koord({"kapcsolo": "switch.t", "aram_entitas": "number.aram", "teljesitmeny_kw": 7.4}, allapot, {"s": True})
     k.allapot["s"] = Allapot()
     fut(k, Terv("s", [MOST], most=True, ok="legolcsobb", kw_negyed=[2.3]))
-    assert k.hass.hivasok == [("switch", "turn_on", None), ("number", "set_value", 10)]
+    assert k.hass.hivasok == [("number", "set_value", 10), ("switch", "turn_on", None)]  # 0.4.2: előbb az áram
     allapot["switch.t"] = St("on")
     k.hass.hivasok.clear()
     fut(k, Terv("s", most=False))
@@ -82,3 +82,10 @@ def test_ismeretlen_number_nem_dob_hibat(caplog):
     with caplog.at_level(logging.WARNING):
         fut(k, Terv("s", [MOST], most=True, ok="legolcsobb", kw_negyed=[2.3]))
     assert k.hass.hivasok == [] and not caplog.records  # ismeretlen állapotnál nem állít, és nem ír hibát a naplóba
+
+
+def test_kulon_toltoaram_menet_kozben_koveti_a_korlatot():
+    allapot = {"switch.t": St("on"), "number.aram": St("16", min=6, max=16)}
+    k = koord({"kapcsolo": "switch.t", "aram_entitas": "number.aram", "teljesitmeny_kw": 7.4}, allapot, {"s": True})
+    fut(k, Terv("s", [MOST], most=True, ok="legolcsobb", kw_negyed=[1.4]))  # már az övé, megy: csak az áramot állítja
+    assert k.hass.hivasok == [("number", "set_value", 6)]
