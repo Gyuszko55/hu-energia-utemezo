@@ -90,7 +90,8 @@
             "cop": "COP",
             "aram_entitas": "Charging current (car)",
             "komfort_c": "Comfort minimum",
-            "eszkoz_fazis": "Phase"
+            "eszkoz_fazis": "Phase",
+            "teljesitmeny_szenzor": "Power sensor (optional)"
           },
           "data_description": {
             "teljesitmeny_kw": "Power drawn from the grid while running.",
@@ -102,7 +103,8 @@
             "aram_entitas": "The charger's current setting (A). When set, on/off goes through the Switch and this sets the power allowed by the limit.",
             "kapcsolo": "On/off: switch, input_boolean or button. A charging current entity only if it can be set to 0.",
             "komfort_c": "If the water cools below this, it heats right away up to it regardless of price; empty: off.",
-            "eszkoz_fazis": "Which phase it is on (for the per-phase limit)."
+            "eszkoz_fazis": "Which phase it is on (for the per-phase limit).",
+            "teljesitmeny_szenzor": "The device's measured power (W or kW), e.g. from a smart plug. Used to see that it is running – also when not started by the scheduler – and to count its consumption. Without it, the switch state and the rated power are used."
           }
         }
       },

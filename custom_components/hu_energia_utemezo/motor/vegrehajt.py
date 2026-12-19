@@ -45,6 +45,10 @@ class Allapot:
     latta_be: bool = False  # a saját bekapcsolás óta látszott-e bekapcsolva (visszajelzett)
     latta_ki: bool = True  # 0.4.5: a saját kikapcsolás óta látszott-e kikapcsolva
     ki_proba: int = 0  # 0.4.5: hányszor próbálta újra a kikapcsolást
+    kulso_tol: datetime | None = None  # 0.5.0: ütemezésen kívüli (nem az ütemező indította) futás kezdete
+    kulso_kwh: float = 0.0  # ennek eddigi fogyasztása
+    kulso_ft: float | None = None  # és költsége (az akkori negyedórás árakon; árgörbe nélkül None)
+    kulso_utolso: datetime | None = None  # utoljára mikor látszott működni (a rövid szünetek nem szakítják meg)
     uzenet: str | None = field(default=None, compare=False)  # ebben a lépésben: "minido" | "turelem" | "sikertelen"
 
     def adat(self) -> dict:
@@ -53,7 +57,10 @@ class Allapot:
                 "kesz": self.kesz, "felulirva": self.felulirva,
                 "legionella": self.legionella.isoformat() if self.legionella else None,
                 "valtas": self.valtas.isoformat() if self.valtas else None, "valtas_be": self.valtas_be,
-                "latta_be": self.latta_be, "latta_ki": self.latta_ki, "ki_proba": self.ki_proba}
+                "latta_be": self.latta_be, "latta_ki": self.latta_ki, "ki_proba": self.ki_proba,
+                "kulso_tol": self.kulso_tol.isoformat() if self.kulso_tol else None, "kulso_kwh": round(self.kulso_kwh, 4),
+                "kulso_ft": None if self.kulso_ft is None else round(self.kulso_ft, 2),
+                "kulso_utolso": self.kulso_utolso.isoformat() if self.kulso_utolso else None}
 
     @classmethod
     def betolt(cls, d: dict | None) -> Allapot:
@@ -63,7 +70,29 @@ class Allapot:
         return cls(sajat, ido("ciklus"), float(d.get("kesz_kwh") or 0), ido("fut_ig"), bool(d.get("kesz")),
                    bool(d.get("felulirva")), ido("legionella"), ido("valtas"), bool(d.get("valtas_be", sajat)),
                    bool(d.get("latta_be", sajat)),  # 0.4.3 előtti mentés: ami az övé volt, az már visszajelzett
-                   bool(d.get("latta_ki", True)), int(d.get("ki_proba") or 0))
+                   bool(d.get("latta_ki", True)), int(d.get("ki_proba") or 0),
+                   ido("kulso_tol"), float(d.get("kulso_kwh") or 0), None if d.get("kulso_ft") is None else float(d["kulso_ft"]),
+                   ido("kulso_utolso"))
+
+
+KULSO_SZUNET = timedelta(minutes=10)  # 0.5.0: ennyi szünet (pl. áztatás, szárítás) még ugyanaz a futás
+
+
+def kulso_lepes(a: Allapot, most: datetime, megy: bool, kw: float | None, ar: float | None, dt_s: float) -> None:
+    """0.5.0: az ütemezésen kívüli futás követése – kezdete, eddigi fogyasztása és költsége.
+    megy: most működik-e (mért teljesítmény a küszöb fölött, mérés nélkül a kapcsoló be) és nem az ütemező indította.
+    kw: a mostani teljesítmény (mérés vagy a névleges). A KULSO_SZUNET-nél rövidebb szünet nem szakítja meg."""
+    if megy:
+        if a.kulso_tol is None or (a.kulso_utolso is not None and most - a.kulso_utolso > KULSO_SZUNET):
+            a.kulso_tol, a.kulso_kwh, a.kulso_ft = most, 0.0, None
+        elif dt_s > 0 and kw:
+            e = kw * min(dt_s, 900) / 3600  # egy kimaradt frissítésnél legfeljebb egy negyedórát számol
+            a.kulso_kwh += e
+            if ar is not None:
+                a.kulso_ft = (a.kulso_ft or 0.0) + e * ar
+        a.kulso_utolso = most
+    elif a.kulso_tol is not None and (a.kulso_utolso is None or most - a.kulso_utolso > KULSO_SZUNET):
+        a.kulso_tol, a.kulso_kwh, a.kulso_ft, a.kulso_utolso = None, 0.0, None, None
 
 
 def uj_ciklus(a: Allapot, hatarido: datetime | None) -> None:

@@ -82,6 +82,7 @@ class Miert(EszkozEntitas, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         return {"ok": self.i["terv"].ok, "vezerles": self.i.get("vezerles", False), **(self.i.get("allapot") or {}),
+                "kulso": self.i.get("kulso"),
                 **({"akku": self.i["akku_miert"]} if "akku_miert" in self.i else {})}
 
 
