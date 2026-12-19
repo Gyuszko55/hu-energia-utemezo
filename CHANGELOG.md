@@ -1,5 +1,9 @@
 # Változásnapló
 
+## 0.4.7 – 2026-12-19
+
+- Szóhasználat: a magyar felületen „házi akku” helyett **energiatároló** (Ház és rezsi kártya 1.8.3, eszköztípus, eszközmodell, „Energiatároló üzemmód” szenzor, Miért-sor, leírások). A belső kulcsok (`akku`, `akku_soc`) nem változtak, a meglévő beállítás változatlanul működik; az angol felület marad.
+
 ## 0.4.6 – 2026-12-18
 
 Apróságok, tesztekkel.

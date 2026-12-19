@@ -22,7 +22,7 @@ class EszkozEntitas(CoordinatorEntity[UtemezoKoordinator]):
         self._attr_unique_id = f"{koord.config_entry.entry_id}_{sid}_{kulcs}"
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, f"{koord.config_entry.entry_id}_{sid}")},
                                             name=sub.title, manufacturer="Energia-ütemező",
-                                            model={"auto": "Autótöltő", "akku": "Házi akku", "bojler": "Bojler (melegvíz)"}.get(
+                                            model={"auto": "Autótöltő", "akku": "Energiatároló", "bojler": "Bojler (melegvíz)"}.get(
                                                 sub.data.get("tipus"), "Átidőzíthető fogyasztó"),
                                             entry_type=DeviceEntryType.SERVICE)
 

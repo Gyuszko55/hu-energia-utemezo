@@ -10,7 +10,7 @@
  * type: custom:haz-es-rezsi-kartya
  * haztartas: Otthon                      # a Rezsikövető háztartás neve (üresen az első)
  * napelem: sensor.x                      # napelem teljesítmény (W/kW) – üresen: halvány
- * akku_soc: sensor.x                     # házi akku töltöttség (%)
+ * akku_soc: sensor.x                     # energiatároló töltöttsége (%)
  * futes: climate.nappali                 # fűtés-termosztát: HC (summary_headline) vagy bármely climate; üresen az első fűtő termosztát
  * futes_koltseg: sensor.x_futes_koltsege_ma
  * futes_fogyasztas: sensor.x_futes_fogyasztasa
@@ -24,7 +24,7 @@
  * kep: /hu_energia_utemezo/haz.jpg       # fotó a házrajz helyett (nem kötelező)
  * teljes: true                          # önálló dashboard (panel nézet): teljes magasság, középre igazítva
  */
-const VERZIO = "1.8.2";
+const VERZIO = "1.8.3";
 const FRISSITES_MS = 5 * 60 * 1000;
 
 const ft = (v) => (v === null || v === undefined || isNaN(v) ? "–" : Math.round(Number(v)).toLocaleString("hu-HU") + " Ft");
@@ -57,7 +57,7 @@ function vonalGraf(sorok, { egys = "", hatar = null, tizedes = 1 } = {}) {
 }
 /* 1.6: tervező – 24 órás idővonal: felül a negyedórás ár, alatta eszközönként a tervezett futás (határidővel),
    alul az összes tervezett teljesítmény a kismegszakító-korláttal */
-const TIPUS = { auto: "autótöltő", akku: "házi akku", bojler: "bojler", fogyaszto: "fogyasztó" };
+const TIPUS = { auto: "autótöltő", akku: "energiatároló", bojler: "bojler", fogyaszto: "fogyasztó" };
 const TSZIN = { auto: "#2ee6e6", akku: "#8cff6b", bojler: "#ffb347", fogyaszto: "#b48cff" };
 function negyedIdo(s, most) {
   const m = /^(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(s || ""); if (!m) return null;
@@ -140,7 +140,7 @@ const SZERK = {
   haz_teljesitmeny: ["Ház teljesítménye most", "W vagy kW"],
   szabad_teljesitmeny: ["Szabad teljesítmény", "Az Energia-ütemező szabad teljesítmény szenzora"],
   napelem: ["Napelem teljesítménye", "W vagy kW; üresen a csempe halvány"],
-  akku_soc: ["Házi akku töltöttsége (%)", ""],
+  akku_soc: ["Energiatároló töltöttsége (%)", ""],
   tarifa_ajanlo: ["Tarifa-ajánló (12 hónap)", "Rezsikövető szenzor"],
   d_kulonbseg: ["D árszabással különbség", "Rezsikövető szenzor; a tarifa-ajánló híján"],
   argorbe: ["Árgörbe", "Rezsikövető árgörbe szenzor (a felugró ablak ár-grafikonjához)"],
@@ -503,9 +503,9 @@ class EnergiaKozpontKartya extends HTMLElement {
     const villany = (this._haz?.fiokok || []).filter((f) => f.kozmu === "villany" && f.argorbe);
     const t = [];
     t.push(pv !== null || soc !== null
-      ? { ikon: "mdi:solar-power-variant", cim: "Napelem és házi akku", ent: c.napelem || c.akku_soc,
-          sor: [pv !== null ? `Termelés most ${szam(pv, 2)} kW` : null, soc !== null ? `Akku ${szam(soc, 0)} %` : null] }
-      : { ikon: "mdi:solar-power-variant", cim: "Napelem és házi akku", halvany: true, sor: ["Nincs napelem és akku", "Ha lesz: önfogyasztás, többlet, akku-terv"] });
+      ? { ikon: "mdi:solar-power-variant", cim: "Napelem és energiatároló", ent: c.napelem || c.akku_soc,
+          sor: [pv !== null ? `Termelés most ${szam(pv, 2)} kW` : null, soc !== null ? `Energiatároló ${szam(soc, 0)} %` : null] }
+      : { ikon: "mdi:solar-power-variant", cim: "Napelem és energiatároló", halvany: true, sor: ["Nincs napelem és energiatároló", "Ha lesz: önfogyasztás, többlet, energiatároló-terv"] });
     t.push(autok.length
       ? { ikon: "mdi:car-electric", cim: "Okos autótöltés", sor: autok.map(([n, e]) => `${n}: ${e.most ? "most tölt" : e.kezdes ? "indul " + ido(e.kezdes) : e.ok}${e.koltseg_ft ? ", " + ft(e.koltseg_ft) : ""}`) }
       : { ikon: "mdi:car-electric", cim: "Okos autótöltés", halvany: true, sor: ["Nincs autótöltő", "Az Energia-ütemezőben vehető fel"] });
@@ -661,11 +661,11 @@ class EnergiaKozpontKartya extends HTMLElement {
       case "napelem": {
         const pv = this._kw("napelem"), soc = this._num("akku_soc");
         r.push({ c: "Napelem-termelés", e: pv !== null ? `${szam(pv, 2)} kW` : "nincs", ent: c.napelem, halvany: pv === null });
-        r.push({ c: "Házi akku", e: soc !== null ? `${szam(soc, 0)} %` : "nincs", ent: c.akku_soc, halvany: soc === null });
+        r.push({ c: "Energiatároló", e: soc !== null ? `${szam(soc, 0)} %` : "nincs", ent: c.akku_soc, halvany: soc === null });
         r.push({ c: "Többlet most (ütemező)", e: u ? `${szam(u.tobblet_kw || 0, 2)} kW` : "–" });
         const ak = eszk.filter(([, e]) => e.tipus === "akku");
         if (ak.length) eszkSorok(ak);
-        if (t.halvany) { r.push({ fej: "Mi kellene hozzá" }); r.push({ c: "Napelem teljesítmény-szenzor", e: "napelem:" }); r.push({ c: "Akku töltöttség-szenzor (%)", e: "akku_soc:" }); r.push({ c: "Akku az Energia-ütemezőben", e: "eszköz: akku" }); }
+        if (t.halvany) { r.push({ fej: "Mi kellene hozzá" }); r.push({ c: "Napelem teljesítmény-szenzor", e: "napelem:" }); r.push({ c: "Energiatároló töltöttség-szenzor (%)", e: "akku_soc:" }); r.push({ c: "Energiatároló az Energia-ütemezőben", e: "eszköz: energiatároló" }); }
         break;
       }
       case "auto": case "fogyasztas": if (this._tervezoKell(k)) {
@@ -681,11 +681,11 @@ class EnergiaKozpontKartya extends HTMLElement {
         if (u.tobblet_kw) r.push({ c: "Napelem-többlet most", e: `${szam(u.tobblet_kw, 2)} kW` });
         r.push({ c: "Árforrás", e: ARFORRAS[u.arforras] || u.arforras || "–" });
         eszkSorok(sor, true);
-        if (this._hass.user?.is_admin) r.push({ gombok: [{ urlap: "uj", nev: "Eszköz hozzáadása", ikon: "mdi:plus-circle-outline", sugo: "autó, akku, bojler, fogyasztó" }] });
+        if (this._hass.user?.is_admin) r.push({ gombok: [{ urlap: "uj", nev: "Eszköz hozzáadása", ikon: "mdi:plus-circle-outline", sugo: "autó, energiatároló, bojler, fogyasztó" }] });
         break;
       }
-      if (k === "fogyasztas") { r.push({ fej: "Mi kellene hozzá" }); r.push({ c: "Energia-ütemező → eszköz hozzáadása", e: "fogyasztó, bojler, akku" });
-        if (u && this._hass.user?.is_admin) r.push({ gombok: [{ urlap: "uj", nev: "Eszköz hozzáadása", ikon: "mdi:plus-circle-outline", sugo: "autó, akku, bojler, fogyasztó" }] }); break; }
+      if (k === "fogyasztas") { r.push({ fej: "Mi kellene hozzá" }); r.push({ c: "Energia-ütemező → eszköz hozzáadása", e: "fogyasztó, bojler, energiatároló" });
+        if (u && this._hass.user?.is_admin) r.push({ gombok: [{ urlap: "uj", nev: "Eszköz hozzáadása", ikon: "mdi:plus-circle-outline", sugo: "autó, energiatároló, bojler, fogyasztó" }] }); break; }
       { const au = eszk.filter(([, e]) => e.tipus === "auto");
         if (au.length) eszkSorok(au);
         if (!au.length && u && this._hass.user?.is_admin) r.push({ gombok: [{ urlap: "uj", nev: "Eszköz hozzáadása", ikon: "mdi:plus-circle-outline", sugo: "típus: autótöltő" }] });

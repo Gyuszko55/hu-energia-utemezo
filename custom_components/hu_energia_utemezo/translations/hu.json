@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Energia-ütemező",
-        "description": "Az ütemező a Rezsikövető árgörbéjéből tervezi meg az autótöltést, a házi akkut és az átidőzíthető fogyasztókat. Alapból árnyéküzemben fut: megmutatja, mit tenne és miért. Valódi kapcsolás eszközönként, a Vezérlés kapcsolóval.",
+        "description": "Az ütemező a Rezsikövető árgörbéjéből tervezi meg az autótöltést, az energiatárolót és az átidőzíthető fogyasztókat. Alapból árnyéküzemben fut: megmutatja, mit tenne és miért. Valódi kapcsolás eszközönként, a Vezérlés kapcsolóval.",
         "data": {
           "nev": "Név",
           "argorbe": "Árgörbe (Rezsikövető)",
@@ -69,7 +69,7 @@
         },
         "reszletek": {
           "title": "{nev}",
-          "description": "Autónál és akkunál a töltöttség-szenzorból számol; ha nincs, a fix igényből. A kapcsolót csak akkor kapcsolja, ha az eszköz Vezérlés kapcsolóját bekapcsolod (alapból ki: árnyéküzem). Kapcsoló, input_boolean vagy nyomógomb lehet; autónál a töltőáramot külön mezőben adhatod meg. Árgörbe nélkül csak határidős eszközt tervez (a legkorábbi negyedórákra), a többihez nem nyúl. Bojlernél a víz hőmérsékletéből, térfogatából és a célhőfokból számol.",
+          "description": "Autónál és energiatárolónál a töltöttség-szenzorból számol; ha nincs, a fix igényből. A kapcsolót csak akkor kapcsolja, ha az eszköz Vezérlés kapcsolóját bekapcsolod (alapból ki: árnyéküzem). Kapcsoló, input_boolean vagy nyomógomb lehet; autónál a töltőáramot külön mezőben adhatod meg. Árgörbe nélkül csak határidős eszközt tervez (a legkorábbi negyedórákra), a többihez nem nyúl. Bojlernél a víz hőmérsékletéből, térfogatából és a célhőfokból számol.",
           "data": {
             "nev": "Név",
             "teljesitmeny_kw": "Teljesítmény",
@@ -95,7 +95,7 @@
           "data_description": {
             "teljesitmeny_kw": "Amennyit menet közben a hálózatból vesz.",
             "hatarido": "Eddig legyen kész (pl. indulás 7:00).",
-            "darabolhato": "Töltő, akku: igen; mosógép, mosogatógép: nem.",
+            "darabolhato": "Töltő, energiatároló: igen; mosógép, mosogatógép: nem.",
             "hiszterezis": "Ennyivel a cél alatt kezd újra fűteni.",
             "legionella": "Hetente egyszer a legionella-hőfokra fűt, ha az elmúlt 7 napban nem érte el.",
             "cop": "Villanybojler: 1; melegvizes hőszivattyú: 2,5–4.",
@@ -123,7 +123,7 @@
     "tipus": {
       "options": {
         "auto": "Autótöltő",
-        "akku": "Házi akku",
+        "akku": "Energiatároló",
         "fogyaszto": "Átidőzíthető fogyasztó",
         "bojler": "Bojler (melegvíz)"
       }
@@ -155,7 +155,7 @@
         "name": "Miért?"
       },
       "akku_mod": {
-        "name": "Akku üzemmód",
+        "name": "Energiatároló üzemmód",
         "state": {
           "toltes": "Töltés a hálózatról",
           "onfogyasztas": "Önfogyasztás",

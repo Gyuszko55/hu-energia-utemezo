@@ -266,13 +266,13 @@ def akku_mod(arak: list[Ar], most: datetime, soc: float | None, min_soc: float, 
     if soc is not None and soc <= min_soc:
         return "tartas", f"a töltöttség a minimumon ({soc:.0f} % ≤ {min_soc:.0f} %) – nem merít"
     if tobblet_kw > 0:
-        return "onfogyasztas", "napelem-többlet – az akku a többletből töltődik"
+        return "onfogyasztas", "napelem-többlet – az energiatároló a többletből töltődik"
     t0 = negyed_kezdete(most)
     kovetkezo = sorted(p.ar for p in arak if p.ar is not None and t0 <= p.tol < t0 + timedelta(hours=24))
     most_ar = next((p.ar for p in arak if p.ar is not None and p.tol <= most < p.tol + NEGYED), None)
     if kovetkezo and most_ar is not None and kovetkezo[0] < kovetkezo[-1] and most_ar <= kovetkezo[len(kovetkezo) // 4]:
-        return "tartas", "olcsó negyedóra – az akkut a drágább órákra tartogatja"
-    return "onfogyasztas", "a ház fogyasztását az akku fedezi"
+        return "tartas", "olcsó negyedóra – az energiatárolót a drágább órákra tartogatja"
+    return "onfogyasztas", "a ház fogyasztását az energiatároló fedezi"
 
 
 def kovetkezo_hatarido(most: datetime, ora: int, perc: int = 0) -> datetime:
