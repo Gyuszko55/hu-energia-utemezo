@@ -4,7 +4,7 @@
 
 *English: [README.en.md](README.en.md)*
 
-Megtervezi, mikor töltsön az elektromos autó, mikor töltsön vagy merítsen a házi akku, mikor fűtsön a bojler, és mikor induljon egy átidőzíthető fogyasztó (mosogatógép, szárító). Az árat a [Rezsikövető](https://github.com/Gyuszko55/ha-energia-elszamolas-hu) Árgörbe szenzorából veszi, a napelem-többletet a Rezsikövető Napelem-többlet szenzorából.
+Megtervezi, mikor töltsön az elektromos autó, mikor töltsön vagy merítsen az energiatároló, mikor fűtsön a bojler, és mikor induljon egy átidőzíthető fogyasztó (mosogatógép, szárító). Az árat a [Rezsikövető](https://github.com/Gyuszko55/ha-energia-elszamolas-hu) Árgörbe szenzorából veszi, a napelem-többletet a Rezsikövető Napelem-többlet szenzorából.
 
 **Alapból árnyéküzemben fut:** tervez, megmutatja, mit tenne és miért, de **semmit nem kapcsol**. Eszközönként a **Vezérlés** kapcsolóval kapcsolható be a valódi kapcsolás (0.2): kapcsoló, input_boolean vagy nyomógomb; autónál a töltőáram (A) külön mezőben, a be/ki ilyenkor is a kapcsolóval megy. Csak azt kapcsolja ki, amit ő kapcsolt be; kézi közbenyúlás után a határidőig nem nyúl az eszközhöz. Bekapcsolás után legalább 5 percig megy, kikapcsolás után legalább 5 percig áll (a korlát ennél is előbbre való), és a kapcsolónak 2 perce van visszajelezni; a sikertelen kikapcsolást háromszor újra próbálja. Három fázisnál a fázisonkénti mérőkkel fázisonként nézi a korlátot; napelemnél a hálózati vételezés szenzorával a részleges fedezetet is látja. A bojlernek komfort-alsóhatár adható. Árgörbe nélkül a határidős eszközt a legkorábbi negyedórákban indítja, a többihez nem nyúl.
 
@@ -23,13 +23,13 @@ Sorrend minden percben: védelmi korlát → felhasználói kényszer (Azonnal, 
 | Típus | Igény | Megjegyzés |
 |---|---|---|
 | Autótöltő | (cél − SoC) × kapacitás ÷ 0,9, vagy fix kWh | darabolható, szabályozható áram |
-| Házi akku | (cél − SoC) × kapacitás ÷ 0,95, vagy fix kWh | üzemmód: töltés / önfogyasztás / tartás |
+| Energiatároló | (cél − SoC) × kapacitás ÷ 0,95, vagy fix kWh | üzemmód: töltés / önfogyasztás / tartás |
 | Átidőzíthető fogyasztó | fix kWh (egy futás) | alapból egyben fut |
 | Bojler (0.3) | (cél − víz hőfoka) × liter × 1,163 Wh ÷ COP ÷ 0,95 | hiszterézis, heti legionella-ciklus, megszakítható |
 
 ## Entitások eszközönként
 
-Következő indulás · Tervezett költség (átlagár, megtakarítás a mostani indításhoz képest, negyedórák) · Miért? · Most menne · Azonnal · Vezérlés · (akkunál) Akku üzemmód. Az ütemezőn: Szabad teljesítmény (ha van korlát és házmérő).
+Következő indulás · Tervezett költség (átlagár, megtakarítás a mostani indításhoz képest, negyedórák) · Miért? · Most menne · Azonnal · Vezérlés · (energiatárolónál) Energiatároló üzemmód. Az ütemezőn: Szabad teljesítmény (ha van korlát és házmérő).
 
 Szolgáltatás: `hu_energia_utemezo.terv` (csak válasz) – minden eszköz terve negyedórákkal.
 
@@ -57,7 +57,7 @@ Kézzel: a `custom_components/hu_energia_utemezo` mappát másold a Home Assista
 | Fázisok, amper | a főkapcsoló / kismegszakító – ebből lesz a korlát |
 | Alapterhelés | amit a ház a jövőbeli negyedórákban átlagosan fogyaszt (kW) |
 
-**Eszközök** (alfiók, *Eszköz hozzáadása*): név, típus (autótöltő / házi akku / átidőzíthető fogyasztó), teljesítmény, igény (kWh vagy töltöttség-szenzor + cél), határidő, megszakítható-e, és a kapcsoló, amit majd vezérel.
+**Eszközök** (alfiók, *Eszköz hozzáadása*): név, típus (autótöltő / energiatároló / átidőzíthető fogyasztó), teljesítmény, igény (kWh vagy töltöttség-szenzor + cél), határidő, megszakítható-e, és a kapcsoló, amit majd vezérel.
 
 ## Ház és rezsi kártya
 

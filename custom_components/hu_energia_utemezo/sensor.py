@@ -1,4 +1,4 @@
-"""Eszközönként: következő indulás, tervezett költség, Miért?, (akkunál) üzemmód; az ütemezőn: szabad teljesítmény."""
+"""Eszközönként: következő indulás, tervezett költség, Miért?, (energiatárolónál) üzemmód; az ütemezőn: szabad teljesítmény."""
 
 from __future__ import annotations
 
