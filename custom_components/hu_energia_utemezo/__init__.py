@@ -5,9 +5,12 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Any
+
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
-from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
+from homeassistant.core import Event, HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
@@ -44,13 +47,23 @@ async def async_setup_entry(hass: HomeAssistant, entry: UtemezoEntry) -> bool:
     entry.async_on_unload(entry.add_update_listener(_ujratolt))
     await kartya_ujra(hass)  # eltávolítás utáni újrafelvételnél az erőforrás is visszajön
     # 0.5.1: a korábbi futások visszatöltése a háttérben (a recorder addigra fut; indításkor a HA elindulása után)
-    if hass.is_running:
-        entry.async_create_background_task(hass, koord.visszatolt(), "ütemező futásnapló visszatöltése")
-    else:
-        entry.async_on_unload(hass.bus.async_listen_once(
-            EVENT_HOMEASSISTANT_STARTED,
-            lambda _e: entry.async_create_background_task(hass, koord.visszatolt(), "ütemező futásnapló visszatöltése")))
+    entry.async_on_unload(inditaskor(hass, lambda: entry.async_create_background_task(
+        hass, koord.visszatolt(), "ütemező futásnapló visszatöltése")))
     return True
+
+
+def inditaskor(hass: HomeAssistant, fn: Callable[[], Any]) -> Callable[[], None]:
+    """`fn` most (ha a HA már fut), vagy a HA elindulása után – mindig az eseményhurokban (0.5.2: a jelöletlen figyelő
+    háttérszálon futott, ott a háttérfeladat nem indulhatott). Visszaadja a leiratkozót."""
+    if hass.is_running:
+        fn()
+        return lambda: None
+
+    @callback
+    def _elindult(_esemeny: Event) -> None:
+        fn()
+
+    return hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _elindult)
 
 
 async def _ujratolt(hass: HomeAssistant, entry: UtemezoEntry) -> None:

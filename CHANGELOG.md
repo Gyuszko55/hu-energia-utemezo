@@ -1,5 +1,9 @@
 # Változásnapló
 
+## 0.5.2 – 2026-12-19
+
+- **Javítás:** a 0.5.1 a Home Assistant indulásakor nem töltötte vissza a korábbi futásokat („Task was destroyed but it is pending”, „is not the running loop”): az indulást figyelő függvény háttérszálon futott. Most az eseményhurokban indul; a visszatöltés az első indításkor lefut.
+
 ## 0.5.1 – 2026-12-19
 
 - **Futásnapló:** minden futás felkerül eszközönként a naplóba – kezdet, vég, fogyasztás, legnagyobb teljesítmény, költség (ha volt árgörbe) és ki indította (az ütemező vagy kézzel / a gép saját időzítőjével). A Ház és rezsi kártya (1.9.1) az eszköz részleteinél a legutóbbi 10 futást és a havi összesítést mutatja, a csempén az utolsó futás idejét. A `terv` válaszában `naplo`, `havonta`, `utolso_futas`; a Miért szenzorban `utolso_futas`.

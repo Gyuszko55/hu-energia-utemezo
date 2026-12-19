@@ -145,3 +145,28 @@ def test_visszatoltes_reszletes_es_oras():
     assert [(f.felbontas, round(f.kwh, 2)) for f in n] == [("ora", 0.9), ("perc", 1.0)]
     assert n[1].tol == most - timedelta(hours=3) and n[1].ig == most - timedelta(hours=2, minutes=30)
     assert k._visszatoltve == {"m": "sensor.plug_w"} and k.naplo["m"] == n
+
+
+def test_inditaskor_az_esemenyhurokban_fut():
+    pytest.importorskip("homeassistant")
+    from types import SimpleNamespace
+
+    from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+    from homeassistant.core import is_callback
+
+    import custom_components.hu_energia_utemezo as I
+
+    hivas, figyelo = [], {}
+
+    def listen_once(esemeny, f):
+        figyelo[esemeny] = f
+        return lambda: None
+
+    hass = SimpleNamespace(is_running=False, bus=SimpleNamespace(async_listen_once=listen_once))
+    I.inditaskor(hass, lambda: hivas.append(1))
+    f = figyelo[EVENT_HOMEASSISTANT_STARTED]
+    assert hivas == [] and is_callback(f)  # jelölt: az eseményhurokban fut, nem háttérszálon
+    f(None)
+    assert hivas == [1]
+    I.inditaskor(SimpleNamespace(is_running=True), lambda: hivas.append(2))
+    assert hivas == [1, 2]
