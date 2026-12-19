@@ -72,7 +72,8 @@ Az integráció egy irányítópult-kártyát is hoz és magától betölt (0.4.
 - Bojlernél a bojler saját termosztátja legyen legalább a legionella-hőfokon (alap 65 °C), különben a ciklus nem éri el, és hetente újrapróbálja.
 - Életvédelmi vagy fagyvédelmi eszközt (hűtő, fagyasztó, keringető szivattyú) ne bízz rá.
 - Ha kézzel kikapcsolod, a határidőig nem kapcsolja vissza.
-- **Ütemezésen kívüli futás (0.5.0):** ha egy eszköz megy, de nem az ütemező indította (kézzel vagy a gép saját időzítőjével), a kártya az ütemezések között mutatja: kezdés, mostani teljesítmény, eddigi fogyasztás és költség, a grafikonon csíkos sávval. Ehhez add meg az eszköz **Teljesítmény-szenzorát** (pl. az okos konnektorét; 20 W fölött működőnek veszi, a 10 percnél rövidebb szünet nem szakítja meg); nélküle a kapcsoló állapotából és a névleges teljesítményből becsül.
+- **Ütemezésen kívüli futás (0.5.0):** ha egy eszköz megy, de nem az ütemező indította (kézzel vagy a gép saját időzítőjével), a kártya az ütemezések között mutatja: kezdés, mostani teljesítmény, eddigi fogyasztás és költség, a grafikonon csíkos sávval. Ehhez add meg az eszköz **Teljesítmény-szenzorát** (pl. az okos konnektorét; 20 W fölött működőnek veszi, a 15 percnél rövidebb szünet nem szakítja meg); nélküle a kapcsoló állapotából és a névleges teljesítményből becsül.
+- **Futásnapló (0.5.1):** minden futás felkerül a naplóba (kezdet, vég, fogyasztás, legnagyobb teljesítmény, költség, ki indította); a kártya az eszköz részleteinél a legutóbbi 10 futást és a havi összesítést mutatja. A Teljesítmény-szenzor megadásakor a korábbi futásokat is visszatölti: a részletes előzményből percre, a régebbi óránkénti statisztikából órára pontosan (legfeljebb 400 napra vissza; ezek költsége nem ismert).
 
 ## Licenc
 

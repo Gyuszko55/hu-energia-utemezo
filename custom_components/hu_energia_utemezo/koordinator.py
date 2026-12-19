@@ -24,6 +24,7 @@ from .motor.terv import (
     NEGYED, Ar, Eszkoz, Terv, akku_mod, bojler_cel, bojler_igeny_kwh, futo_foglalas, igeny_kwh, indoklas, kovetkezo_hatarido,
     negyed_kezdete, tervez,
 )
+from .motor import naplo as N
 from .motor.vegrehajt import KI_PROBA, MIN_BE, MIN_KI, TURELEM, Allapot, aram_a, kulso_lepes, lepes, minido, uj_ciklus
 
 _LOGGER = logging.getLogger(__name__)
@@ -77,6 +78,8 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.allapot: dict[str, Allapot] = {}
         self._tar = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
         self._utolso: datetime | None = None
+        self.naplo: dict[str, list[N.Futas]] = {}  # 0.5.1: eszközönként a korábbi futások
+        self._visszatoltve: dict[str, str] = {}  # 0.5.1: eszköz → a szenzor, amelyből az előzményt már visszatöltötte
         self._kw_most: dict[str, float] = {}  # amennyivel a sajátként bekapcsolt eszköz most tervezetten megy
         self._figyelmeztetve: set[str] = set()
         self._sikertelen: set[str] = set()  # 0.4.4: a sikertelen bekapcsolásról már szólt (a következő sikeresig nem ismétli)
@@ -84,13 +87,16 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def betolt(self) -> None:
         d = await self._tar.async_load() or {}
         self.allapot = {sid: Allapot.betolt(a) for sid, a in (d.get("allapot") or {}).items()}
+        self.naplo = {sid: [N.Futas.betolt(f) for f in fl] for sid, fl in (d.get("naplo") or {}).items()}
+        self._visszatoltve = dict(d.get("visszatoltve") or {})
         for a in self.allapot.values():  # 0.4.6 előtti mentés: helyi, időzóna nélküli idők → UTC
             for k in _IDOK:
                 if (t := getattr(a, k)) is not None:
                     setattr(a, k, utc(t))
 
     def _adat(self) -> dict[str, Any]:
-        return {"allapot": {sid: a.adat() for sid, a in self.allapot.items()}}
+        return {"allapot": {sid: a.adat() for sid, a in self.allapot.items()},
+                "naplo": {sid: [f.adat() for f in fl] for sid, fl in self.naplo.items()}, "visszatoltve": self._visszatoltve}
 
     def _ment(self) -> None:
         self._tar.async_delay_save(self._adat, 5)
@@ -221,17 +227,18 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 igeny = 0.0 if a.kesz else round(max(igeny - a.kesz_kwh, 0.0), 3)  # fix igény: a leadott levonva
             info[sid] = {"nev": sub.title, "tipus": tipus, "soc": soc, "hatarido": hat, "igeny_kwh": igeny, **bojler}
             # 0.5.0: ütemezésen kívüli futás (kézzel vagy a gép saját időzítőjével indult; nem az ütemező indította)
+            # 0.5.1: minden futást követ (a naplóhoz); az ütemező saját futása nem „külső”
+            sajat = a.sajat or a.fut_ig is not None
             if d.get(CONF_MERES):
                 mert = _kw(self.hass, d.get(CONF_MERES))
                 megy, kw_k = mert is not None and mert > KULSO_KUSZOB_KW, mert
             else:
                 be = self._kapcsolo(sid)[1] if d.get(CONF_KAPCSOLO) else None
-                megy, kw_k = be is True, float(d.get(CONF_KW) or 0)
-            if a.sajat or a.fut_ig is not None:  # az ütemező saját futása: nem külső
-                a.kulso_tol, a.kulso_kwh, a.kulso_ft, a.kulso_utolso = None, 0.0, None, None
-            else:
-                kulso_lepes(a, most, megy, kw_k, _ar_most(arak, most), dt_s)
-            if a.kulso_tol is not None:
+                megy = be is True or (be is None and sajat)
+                kw_k = self._kw_most.get(sid, float(d.get(CONF_KW) or 0)) if sajat else float(d.get(CONF_KW) or 0)
+            if (kesz := kulso_lepes(a, most, megy, kw_k, _ar_most(arak, most), dt_s, sajat=sajat)) is not None:
+                self._naploz(sid, kesz)
+            if a.kulso_tol is not None and not a.kulso_sajat:
                 info[sid]["kulso"] = {"kezdes": dt_util.as_local(a.kulso_tol).isoformat(), "kw": round(kw_k or 0.0, 3) if megy else 0.0,
                                       "kwh": round(a.kulso_kwh, 3), "koltseg_ft": None if a.kulso_ft is None else round(a.kulso_ft, 1),
                                       "perc": int((most - a.kulso_tol).total_seconds() // 60), "mert": bool(d.get(CONF_MERES)),
@@ -301,6 +308,75 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._ment()
         return {"most": most, "forras": forras, "korlat_kw": korlat, "haz_kw": haz_kw, "tobblet_kw": tobblet_kw,
                 "tobblet_ar": tobblet_ar, "eszkozok": ki, "van_ar": bool(arak)}
+
+    def _naploz(self, sid: str, kesz: dict[str, Any]) -> None:
+        """Lezárult futás a naplóba (a tüskéket kihagyja)."""
+        if kesz["kwh"] < N.MIN_KWH:
+            return
+        f = N.Futas(kesz["tol"], kesz["ig"], kesz["kwh"], kesz["max_kw"], kesz["ft"], "perc",
+                    "utemezo" if kesz["sajat"] else "kezi")
+        self.naplo[sid] = N.hozzaad(self.naplo.get(sid, []), [f])
+
+    async def visszatolt(self) -> None:
+        """0.5.1: a korábbi futások visszatöltése a Teljesítmény-szenzor előzményéből – a részletes előzményből percre
+        pontosan, a régebbi óránkénti statisztikából órára pontosan. Szenzoronként egyszer (új szenzornál újra)."""
+        try:
+            from homeassistant.components.recorder import get_instance, history, statistics  # noqa: PLC0415
+        except ImportError:
+            return
+        most = dt_util.utcnow()
+        for sid, sub in self.eszkozok().items():
+            eid = sub.data.get(CONF_MERES)
+            if not eid or self._visszatoltve.get(sid) == eid or (st := self.hass.states.get(eid)) is None:
+                continue
+            egys = (st.attributes.get("unit_of_measurement") or "").lower()
+            szor = 0.001 if egys == "w" else 1000.0 if egys == "mw" else 1.0
+            try:
+                inst = get_instance(self.hass)
+                h = await inst.async_add_executor_job(
+                    lambda e=eid: history.state_changes_during_period(self.hass, most - timedelta(days=30), most, e,
+                                                                     no_attributes=True, include_start_time_state=True))
+                pontok = []
+                for s in h.get(eid, []):
+                    try:
+                        pontok.append((s.last_changed, float(s.state) * szor))
+                    except (TypeError, ValueError):
+                        pontok.append((s.last_changed, None))  # nem elérhető: nem fogyaszt
+                reszletes = N.futasok_meresbol(pontok, most)
+                tol_r = min((t for t, _ in pontok), default=most)
+                stat = await inst.async_add_executor_job(
+                    lambda e=eid, t=tol_r: statistics.statistics_during_period(self.hass, most - timedelta(days=400), t,
+                                                                               {e}, "hour", None, {"mean"}))
+                orak = []
+                for x in stat.get(eid, []):
+                    t = x["start"]
+                    t = dt_util.utc_from_timestamp(t) if isinstance(t, (int, float)) else t
+                    if x.get("mean") is not None and t + timedelta(hours=1) <= tol_r:
+                        orak.append((t, float(x["mean"]) * szor))
+                orasok = N.futasok_orasbol(orak)
+            except Exception:  # noqa: BLE001 – a visszatöltés hibája nem állítja meg az ütemezőt
+                _LOGGER.warning("%s: a korábbi futások nem tölthetők vissza (%s)", sub.title, eid, exc_info=True)
+                continue
+            # a még tartó futást a követés zárja le: a visszatöltésből a most is futót kihagyja
+            if self.allapot.get(sid) and self.allapot[sid].kulso_tol is not None:
+                reszletes = [f for f in reszletes if f.ig < self.allapot[sid].kulso_tol]
+            self.naplo[sid] = N.hozzaad(self.naplo.get(sid, []), orasok + reszletes)
+            self._visszatoltve[sid] = eid
+            _LOGGER.info("%s: %d korábbi futás visszatöltve (%d percre, %d órára pontos)", sub.title,
+                         len(reszletes) + len(orasok), len(reszletes), len(orasok))
+        self._ment()
+        self.async_update_listeners()
+
+    def naplo_adat(self, sid: str, db: int = 15) -> dict[str, Any]:
+        """A futásnapló a kártyának: az utolsó `db` futás (helyi idővel, legújabb elöl) és a havi összesítés."""
+        fl = self.naplo.get(sid, [])
+        tz = dt_util.get_default_time_zone()
+
+        def egy(f: N.Futas) -> dict[str, Any]:
+            return f.adat() | {"tol": dt_util.as_local(f.tol).isoformat(), "ig": dt_util.as_local(f.ig).isoformat(),
+                               "perc": int((f.ig - f.tol).total_seconds() // 60)}
+        return {"naplo": [egy(f) for f in reversed(fl[-db:])], "havonta": N.havonta(fl, tz)[-12:],
+                "utolso_futas": egy(fl[-1]) if fl else None}
 
     def _kapcsolo(self, sid: str) -> tuple[str | None, bool | None, Any]:
         eid = self.eszkozok()[sid].data.get(CONF_KAPCSOLO)
@@ -427,6 +503,7 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "negyedek": [dt_util.as_local(x).strftime("%m-%d %H:%M") for x in t.negyedek], "kw_negyed": t.kw_negyed, "miert": i["miert"],
                 **({"akku_mod": i["akku_mod"], "akku_miert": i["akku_miert"]} if "akku_mod" in i else {}),
                 **({"kulso": i["kulso"]} if "kulso" in i else {}),
+                **self.naplo_adat(sid),
             }
         return {"vezerles": {nevek[sid]: i.get("vezerles", False) for sid, i in (d.get("eszkozok") or {}).items()}, "korlat_kw": d.get("korlat_kw"), "haz_kw": d.get("haz_kw"),
                 "tobblet_kw": d.get("tobblet_kw"), "arforras": d.get("forras"), "eszkozok": eszk}
