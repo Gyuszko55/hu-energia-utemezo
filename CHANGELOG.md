@@ -1,5 +1,11 @@
 # Változásnapló
 
+## 0.5.1 – 2026-12-19
+
+- **Futásnapló:** minden futás felkerül eszközönként a naplóba – kezdet, vég, fogyasztás, legnagyobb teljesítmény, költség (ha volt árgörbe) és ki indította (az ütemező vagy kézzel / a gép saját időzítőjével). A Ház és rezsi kártya (1.9.1) az eszköz részleteinél a legutóbbi 10 futást és a havi összesítést mutatja, a csempén az utolsó futás idejét. A `terv` válaszában `naplo`, `havonta`, `utolso_futas`; a Miért szenzorban `utolso_futas`.
+- **Visszatöltés:** a Teljesítmény-szenzor megadása után a korábbi futásokat a recorderből visszatölti – a részletes előzményből percre, a régebbi óránkénti statisztikából órára pontosan (legfeljebb 400 napra vissza; ezek költsége nem ismert). Szenzoronként egyszer; a háttérben fut, az indulást nem lassítja.
+- A futás szünettűrése 10 helyett 15 perc (egy mosógép-programban 11 perces szünet is előfordult).
+
 ## 0.5.0 – 2026-12-19
 
 - **Ütemezésen kívüli futás:** ha egy eszköz megy, de nem az ütemező indította (kézzel, a gép saját időzítőjével vagy árnyéküzemben), az ütemező követi: kezdés, mostani teljesítmény, eddigi fogyasztás és – a negyedórás árakon – költség. Megjelenik a Miért-sorban, a Miért szenzor `kulso` jellemzőjében és a `terv` válaszában; a Ház és rezsi kártya (1.9.0) az ütemezések között mutatja: csíkos sáv a grafikonon a kezdettől mostanáig (a grafikon ilyenkor legfeljebb 6 órával korábbról indul), sor a csempéken, és részletek az eszköznél.

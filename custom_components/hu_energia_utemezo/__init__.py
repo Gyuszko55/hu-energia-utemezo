@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.storage import Store
@@ -42,6 +43,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: UtemezoEntry) -> bool:
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_ujratolt))
     await kartya_ujra(hass)  # eltávolítás utáni újrafelvételnél az erőforrás is visszajön
+    # 0.5.1: a korábbi futások visszatöltése a háttérben (a recorder addigra fut; indításkor a HA elindulása után)
+    if hass.is_running:
+        entry.async_create_background_task(hass, koord.visszatolt(), "ütemező futásnapló visszatöltése")
+    else:
+        entry.async_on_unload(hass.bus.async_listen_once(
+            EVENT_HOMEASSISTANT_STARTED,
+            lambda _e: entry.async_create_background_task(hass, koord.visszatolt(), "ütemező futásnapló visszatöltése")))
     return True
 
 
