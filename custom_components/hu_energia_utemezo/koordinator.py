@@ -18,13 +18,13 @@ from .const import (
     CONF_ALAP_KW, CONF_AMPER, CONF_ARAM, CONF_ARGORBE, CONF_CEL_SOC, CONF_DARABOLHATO, CONF_FAZIS, CONF_HATARIDO, CONF_HAZ,
     CONF_KAPACITAS, CONF_KAPCSOLO, CONF_KW, CONF_KWH, CONF_MIN_SOC, CONF_SOC, CONF_TIPUS, CONF_TOBBLET, DOMAIN, ESZKOZ, FRISSITES_MP,
     HATASFOK, CONF_HOMERO, CONF_LITER, CONF_CEL_C, CONF_HISZT, CONF_LEGIO, CONF_LEGIO_C, CONF_COP,
-    CONF_ESZK_FAZIS, CONF_HAZ_L, CONF_KOMFORT_C, CONF_VETEL, ESZK_FAZIS,
+    CONF_ESZK_FAZIS, CONF_HAZ_L, CONF_KOMFORT_C, CONF_MERES, CONF_VETEL, ESZK_FAZIS,
 )
 from .motor.terv import (
     NEGYED, Ar, Eszkoz, Terv, akku_mod, bojler_cel, bojler_igeny_kwh, futo_foglalas, igeny_kwh, indoklas, kovetkezo_hatarido,
     negyed_kezdete, tervez,
 )
-from .motor.vegrehajt import KI_PROBA, MIN_BE, MIN_KI, TURELEM, Allapot, aram_a, lepes, minido, uj_ciklus
+from .motor.vegrehajt import KI_PROBA, MIN_BE, MIN_KI, TURELEM, Allapot, aram_a, kulso_lepes, lepes, minido, uj_ciklus
 
 _LOGGER = logging.getLogger(__name__)
 FESZULTSEG = 230
@@ -56,7 +56,17 @@ def utc(t: datetime) -> datetime:
     return dt_util.as_utc(t)
 
 
-_IDOK = ("ciklus", "fut_ig", "legionella", "valtas")
+_IDOK = ("ciklus", "fut_ig", "legionella", "valtas", "kulso_tol", "kulso_utolso")
+KULSO_KUSZOB_KW = 0.02  # 0.5.0: e fölötti mért teljesítménynél működik (a készenléti fogyasztás ennél kisebb)
+
+
+def _ar_most(arak: list[Ar], most: datetime) -> float | None:
+    """A mostani negyedóra ára (Ft/kWh), ha van."""
+    return next((p.ar for p in arak if p.tol <= most < p.tol + NEGYED), None)
+
+
+def _tized(x: float, n: int = 2) -> str:
+    return f"{x:.{n}f}".replace(".", ",")
 
 
 class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -210,6 +220,22 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if igeny is not None and meres is None:
                 igeny = 0.0 if a.kesz else round(max(igeny - a.kesz_kwh, 0.0), 3)  # fix igény: a leadott levonva
             info[sid] = {"nev": sub.title, "tipus": tipus, "soc": soc, "hatarido": hat, "igeny_kwh": igeny, **bojler}
+            # 0.5.0: ütemezésen kívüli futás (kézzel vagy a gép saját időzítőjével indult; nem az ütemező indította)
+            if d.get(CONF_MERES):
+                mert = _kw(self.hass, d.get(CONF_MERES))
+                megy, kw_k = mert is not None and mert > KULSO_KUSZOB_KW, mert
+            else:
+                be = self._kapcsolo(sid)[1] if d.get(CONF_KAPCSOLO) else None
+                megy, kw_k = be is True, float(d.get(CONF_KW) or 0)
+            if a.sajat or a.fut_ig is not None:  # az ütemező saját futása: nem külső
+                a.kulso_tol, a.kulso_kwh, a.kulso_ft, a.kulso_utolso = None, 0.0, None, None
+            else:
+                kulso_lepes(a, most, megy, kw_k, _ar_most(arak, most), dt_s)
+            if a.kulso_tol is not None:
+                info[sid]["kulso"] = {"kezdes": dt_util.as_local(a.kulso_tol).isoformat(), "kw": round(kw_k or 0.0, 3) if megy else 0.0,
+                                      "kwh": round(a.kulso_kwh, 3), "koltseg_ft": None if a.kulso_ft is None else round(a.kulso_ft, 1),
+                                      "perc": int((most - a.kulso_tol).total_seconds() // 60), "mert": bool(d.get(CONF_MERES)),
+                                      "szunet": not megy}
             if igeny is None or a.fut_ig is not None:
                 continue
             # minimális be-/kikapcsolási idő: csak ha valóban kapcsol (Vezérlés be)
@@ -255,6 +281,10 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 i["miert"] = f"{i['nev']}: lefutott – a következő ciklusban (a határidő után) indulhat újra."
             if a.felulirva:
                 i["miert"] += " Kézzel közbenyúltak: a határidőig nem kapcsol."
+            if (k := i.get("kulso")) is not None:
+                i["miert"] += (f" Ütemezésen kívül megy {dt_util.as_local(a.kulso_tol).strftime('%H:%M')} óta"
+                               + (" (most szünetel)" if k["szunet"] else f", most {_tized(k['kw'])} kW")
+                               + f", eddig {_tized(k['kwh'])} kWh" + (f", {k['koltseg_ft']:.0f} Ft" if k["koltseg_ft"] is not None else "") + ".")
             # érvényes terv: van ár, vagy ár nélkül a határidő miatt tervezett; különben nem kapcsol se be, se ki
             await self._vegrehajt(sid, i, terv, most, dt_s, terv.ok not in ("nincs_ar", "nincs_soc"))
             # 0.4.5: az Azonnal kapcsoló magától visszaáll, ha elérte a célt, vagy a nem megszakítható futás lement
@@ -396,6 +426,7 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "vege": dt_util.as_local(t.vege).isoformat() if t.vege else None,
                 "negyedek": [dt_util.as_local(x).strftime("%m-%d %H:%M") for x in t.negyedek], "kw_negyed": t.kw_negyed, "miert": i["miert"],
                 **({"akku_mod": i["akku_mod"], "akku_miert": i["akku_miert"]} if "akku_mod" in i else {}),
+                **({"kulso": i["kulso"]} if "kulso" in i else {}),
             }
         return {"vezerles": {nevek[sid]: i.get("vezerles", False) for sid, i in (d.get("eszkozok") or {}).items()}, "korlat_kw": d.get("korlat_kw"), "haz_kw": d.get("haz_kw"),
                 "tobblet_kw": d.get("tobblet_kw"), "arforras": d.get("forras"), "eszkozok": eszk}

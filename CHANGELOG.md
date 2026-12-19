@@ -1,5 +1,11 @@
 # Változásnapló
 
+## 0.5.0 – 2026-12-19
+
+- **Ütemezésen kívüli futás:** ha egy eszköz megy, de nem az ütemező indította (kézzel, a gép saját időzítőjével vagy árnyéküzemben), az ütemező követi: kezdés, mostani teljesítmény, eddigi fogyasztás és – a negyedórás árakon – költség. Megjelenik a Miért-sorban, a Miért szenzor `kulso` jellemzőjében és a `terv` válaszában; a Ház és rezsi kártya (1.9.0) az ütemezések között mutatja: csíkos sáv a grafikonon a kezdettől mostanáig (a grafikon ilyenkor legfeljebb 6 órával korábbról indul), sor a csempéken, és részletek az eszköznél.
+- Új, nem kötelező eszközmező: **Teljesítmény-szenzor** (W vagy kW). 20 W fölött működőnek veszi; a 10 percnél rövidebb szünet (áztatás, szárítás) nem szakítja meg a futást. Nélküle a kapcsoló állapotából és a névleges teljesítményből becsül (mindig bekapcsolt konnektornál ezért add meg a szenzort).
+- Az ütemező saját futása nem számít külsőnek; a tervezést és a kapcsolást ez nem változtatja meg.
+
 ## 0.4.7 – 2026-12-19
 
 - Szóhasználat: a magyar felületen „házi akku” helyett **energiatároló** (Ház és rezsi kártya 1.8.3, eszköztípus, eszközmodell, „Energiatároló üzemmód” szenzor, Miért-sor, leírások). A belső kulcsok (`akku`, `akku_soc`) nem változtak, a meglévő beállítás változatlanul működik; az angol felület marad.

@@ -34,6 +34,7 @@ CONF_LEGIO = "legionella"  # heti legionella-ciklus
 CONF_LEGIO_C = "legionella_c"
 CONF_COP = "cop"  # villanybojler: 1; HMV-hőszivattyú: 2,5–4
 CONF_KOMFORT_C = "komfort_c"  # 0.4.5: ez alatt az ártól függetlenül fűt
+CONF_MERES = "teljesitmeny_szenzor"  # 0.5.0: az eszköz mért teljesítménye (W vagy kW) – ebből látja, hogy megy
 CONF_ESZK_FAZIS = "eszkoz_fazis"  # 0.4.5: 3f | l1 | l2 | l3 (csak 3 fázisú háznál)
 ESZK_FAZIS = {"3f": 0, "l1": 1, "l2": 2, "l3": 3}
 

@@ -90,7 +90,8 @@
             "cop": "COP (hatásfok-szorzó)",
             "aram_entitas": "Töltőáram (autó)",
             "komfort_c": "Komfort-alsóhatár",
-            "eszkoz_fazis": "Fázis"
+            "eszkoz_fazis": "Fázis",
+            "teljesitmeny_szenzor": "Teljesítmény-szenzor (nem kötelező)"
           },
           "data_description": {
             "teljesitmeny_kw": "Amennyit menet közben a hálózatból vesz.",
@@ -102,7 +103,8 @@
             "aram_entitas": "A töltő áramerősség-állítója (A). Megadva a be/ki a Kapcsolóval megy, a korlát szerinti teljesítményt pedig ez állítja.",
             "kapcsolo": "Be/ki: kapcsoló, input_boolean vagy nyomógomb. Töltőáram-entitás csak akkor, ha 0-ra is állítható.",
             "komfort_c": "Ha a víz ez alá hűl, az ártól függetlenül azonnal fűt eddig; üresen: nincs.",
-            "eszkoz_fazis": "Melyik fázison van (a fázisonkénti korláthoz)."
+            "eszkoz_fazis": "Melyik fázison van (a fázisonkénti korláthoz).",
+            "teljesitmeny_szenzor": "Az eszköz mért teljesítménye (W vagy kW), pl. az okos konnektoré. Ebből látja, hogy a gép megy – akkor is, ha nem az ütemező indította –, és ebből számolja a fogyasztását. Nélküle a kapcsoló állapotából és a névleges teljesítményből becsül."
           }
         }
       },
