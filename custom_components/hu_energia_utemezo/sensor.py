@@ -27,12 +27,13 @@ def _tz(t: datetime | None) -> datetime | None:
 async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddEntitiesCallback) -> None:
     koord = entry.runtime_data
     async_add_entities([SzabadTeljesitmeny(koord, "szabad_teljesitmeny")] if koord.korlat_kw() else [])
-    async_add_entities([Allapot(koord, "allapot")])
+    async_add_entities([Allapot(koord, "allapot"), HaviMegtakaritas(koord, "havi_megtakaritas")])
     for sid, sub in entry.subentries.items():
         if sub.subentry_type != ESZKOZ:
             continue
         ent: list[SensorEntity] = [KovetkezoIndulas(koord, sid, "kovetkezo_indulas"),
-                                   TervezettKoltseg(koord, sid, "tervezett_koltseg"), Miert(koord, sid, "miert")]
+                                   TervezettKoltseg(koord, sid, "tervezett_koltseg"), Miert(koord, sid, "miert"),
+                                   HaviKoltseg(koord, sid, "havi_koltseg")]
         if sub.data.get("tipus") == "akku":
             ent.append(AkkuMod(koord, sid, "akku_mod"))
         async_add_entities(ent, config_subentry_id=sid)
@@ -137,3 +138,59 @@ class Allapot(UtemezoEntitas, SensorEntity):
         d = dict(((self.coordinator.data or {}).get("diag") or {}))
         d.pop("allapot", None)
         return d
+
+
+def _honap_eleje() -> datetime:
+    return dt_util.start_of_local_day().replace(day=1)
+
+
+class HaviKoltseg(EszkozEntitas, SensorEntity):
+    """0.9.0: az eszköz e havi futásainak költsége (a futásnaplóból, az ismert árú futások), megtakarítással."""
+
+    _attr_device_class = SensorDeviceClass.MONETARY
+    _attr_native_unit_of_measurement = "Ft"
+    _attr_state_class = SensorStateClass.TOTAL
+    _attr_suggested_display_precision = 0
+    _unrecorded_attributes = frozenset({"napi"})
+
+    @property
+    def last_reset(self) -> datetime:
+        return _honap_eleje()
+
+    @property
+    def native_value(self) -> float:
+        return round(self.coordinator.honap_adat(self.sid)["ft_ismert"], 1)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        h = self.coordinator.honap_adat(self.sid)
+        return {"kwh": h["kwh"], "futasok": h["db"], "megtakaritas_ft": h["megtakaritas_ft"],
+                "tervezett_ft": h["terv_ft"], "tenyleges_ft": h["teny_ft"], "napi": h["napi"]}
+
+
+class HaviMegtakaritas(UtemezoEntitas, SensorEntity):
+    """0.9.0: e havi megtakarítás összesen – minden ismert árú futás a napja átlagárához képest."""
+
+    _attr_device_class = SensorDeviceClass.MONETARY
+    _attr_native_unit_of_measurement = "Ft"
+    _attr_state_class = SensorStateClass.TOTAL
+    _attr_suggested_display_precision = 0
+    _attr_icon = "mdi:piggy-bank-outline"
+
+    @property
+    def last_reset(self) -> datetime:
+        return _honap_eleje()
+
+    def _eszk(self) -> dict[str, dict[str, Any]]:
+        k = self.coordinator
+        return {s.title: k.honap_adat(sid) for sid, s in k.eszkozok().items()}
+
+    @property
+    def native_value(self) -> float:
+        return round(sum(h["megtakaritas_ft"] or 0 for h in self._eszk().values()), 1)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        e = self._eszk()
+        return {"eszkozok": {n: {"megtakaritas_ft": h["megtakaritas_ft"], "ft": h["ft_ismert"], "kwh": h["kwh"]} for n, h in e.items()},
+                "koltseg_ft": round(sum(h["ft_ismert"] for h in e.values()), 1)}

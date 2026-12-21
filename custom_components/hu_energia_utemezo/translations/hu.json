@@ -212,6 +212,12 @@
           "figyelmeztetes": "Figyelmeztetés",
           "hiba": "Hiba"
         }
+      },
+      "havi_koltseg": {
+        "name": "Havi költség"
+      },
+      "havi_megtakaritas": {
+        "name": "Havi megtakarítás"
       }
     },
     "binary_sensor": {

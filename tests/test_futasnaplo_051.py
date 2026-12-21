@@ -59,7 +59,8 @@ def test_havonta_es_mentes():
     tz = timezone(timedelta(hours=1))
     a = N.Futas(datetime(2026, 11, 30, 23, 30, tzinfo=UTC), datetime(2026, 12, 1, 1, 0, tzinfo=UTC), 0.8, ft=30.0)
     b = N.Futas(datetime(2026, 12, 5, 8, 0, tzinfo=UTC), datetime(2026, 12, 5, 9, 0, tzinfo=UTC), 0.7)
-    assert N.havonta([a, b], tz) == [{"honap": "2026-12", "db": 2, "kwh": 1.5, "ft": None}]  # helyi idő: december
+    assert N.havonta([a, b], tz) == [{"honap": "2026-12", "db": 2, "kwh": 1.5, "ft": None, "megtakaritas_ft": None,
+                                      "terv_ft": None, "teny_ft": None}]  # helyi idő: december
     assert N.Futas.betolt(a.adat()) == a
 
 
@@ -106,7 +107,7 @@ def test_koordinator_naploz_es_valaszol():
     finally:
         K.dt_util.set_default_time_zone(UTC)
     assert v["utolso_futas"]["tol"] == "2026-12-19T14:00:00+01:00" and v["utolso_futas"]["perc"] == 30
-    assert v["havonta"] == [{"honap": "2026-12", "db": 1, "kwh": 0.95, "ft": 57}]
+    assert {k: v["havonta"][0][k] for k in ("honap", "db", "kwh", "ft")} == {"honap": "2026-12", "db": 1, "kwh": 0.95, "ft": 57}
 
 
 def test_visszatoltes_reszletes_es_oras():

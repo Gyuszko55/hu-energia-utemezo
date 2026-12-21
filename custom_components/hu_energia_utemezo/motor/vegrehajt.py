@@ -51,6 +51,7 @@ class Allapot:
     kulso_utolso: datetime | None = None  # utoljára mikor látszott működni (a rövid szünetek nem szakítják meg)
     kulso_max: float = 0.0  # 0.5.1: a futás legnagyobb teljesítménye (kW)
     kulso_sajat: bool = False  # 0.5.1: a futást (közben) az ütemező indította – a naplóba kerül, de nem „külső”
+    terv_ft: float | None = None  # 0.9.0: az ütemező indításakor tervezett költség (a futás lezárásakor a naplóba)
     uzenet: str | None = field(default=None, compare=False)  # ebben a lépésben: "minido" | "turelem" | "sikertelen"
 
     def adat(self) -> dict:
@@ -63,7 +64,7 @@ class Allapot:
                 "kulso_tol": self.kulso_tol.isoformat() if self.kulso_tol else None, "kulso_kwh": round(self.kulso_kwh, 4),
                 "kulso_ft": None if self.kulso_ft is None else round(self.kulso_ft, 2),
                 "kulso_utolso": self.kulso_utolso.isoformat() if self.kulso_utolso else None,
-                "kulso_max": round(self.kulso_max, 3), "kulso_sajat": self.kulso_sajat}
+                "kulso_max": round(self.kulso_max, 3), "kulso_sajat": self.kulso_sajat, "terv_ft": self.terv_ft}
 
     @classmethod
     def betolt(cls, d: dict | None) -> Allapot:
@@ -75,7 +76,8 @@ class Allapot:
                    bool(d.get("latta_be", sajat)),  # 0.4.3 előtti mentés: ami az övé volt, az már visszajelzett
                    bool(d.get("latta_ki", True)), int(d.get("ki_proba") or 0),
                    ido("kulso_tol"), float(d.get("kulso_kwh") or 0), None if d.get("kulso_ft") is None else float(d["kulso_ft"]),
-                   ido("kulso_utolso"), float(d.get("kulso_max") or 0), bool(d.get("kulso_sajat")))
+                   ido("kulso_utolso"), float(d.get("kulso_max") or 0), bool(d.get("kulso_sajat")),
+                   None if d.get("terv_ft") is None else float(d["terv_ft"]))
 
 
 KULSO_SZUNET = timedelta(minutes=15)  # ennyi szünet (pl. áztatás, szárítás) még ugyanaz a futás (0.5.1: 10 → 15 perc)

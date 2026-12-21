@@ -375,7 +375,7 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 kw_k = self._kw_most.get(sid, float(d.get(CONF_KW) or 0)) if sajat else float(d.get(CONF_KW) or 0)
             ar_k = _ar_atlag(arak, most - timedelta(seconds=min(dt_s, 900)), most) if dt_s > 0 else _ar_most(arak, most)
             if (kesz := kulso_lepes(a, most, megy, kw_k, ar_k, dt_s, sajat=sajat)) is not None:
-                self._naploz(sid, kesz)
+                self._naploz(sid, kesz, arak)
             if a.kulso_tol is not None and not a.kulso_sajat:
                 info[sid]["kulso"] = {"kezdes": dt_util.as_local(a.kulso_tol).isoformat(), "kw": round(kw_k or 0.0, 3) if megy else 0.0,
                                       "kwh": round(a.kulso_kwh, 3), "koltseg_ft": None if a.kulso_ft is None else round(a.kulso_ft, 1),
@@ -488,12 +488,19 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return {"most": most, "forras": forras, "diag": diag, "korlat_kw": korlat, "haz_kw": haz_kw, "tobblet_kw": tobblet_kw,
                 "tobblet_ar": tobblet_ar, "eszkozok": ki, "van_ar": bool(arak), "elavult": sorted(self._elavult)}
 
-    def _naploz(self, sid: str, kesz: dict[str, Any]) -> None:
-        """Lezárult futás a naplóba (a tüskéket kihagyja)."""
+    def _naploz(self, sid: str, kesz: dict[str, Any], arak: list[Ar] | None = None) -> None:
+        """Lezárult futás a naplóba (a tüskéket kihagyja). 0.9.0: a nap átlagára (a megtakarításhoz) és – ha az ütemező
+        indította – az indításkor tervezett költség."""
+        a = self.allapot.get(sid)
+        terv_ft = a.terv_ft if a is not None and kesz["sajat"] else None
+        if a is not None:
+            a.terv_ft = None
         if kesz["kwh"] < N.MIN_KWH:
             return
+        tz = dt_util.get_default_time_zone()
+        atlag = N.napi_atlag(arak or [], kesz["tol"].astimezone(tz).strftime("%Y-%m-%d"), tz)
         f = N.Futas(kesz["tol"], kesz["ig"], kesz["kwh"], kesz["max_kw"], kesz["ft"], "perc",
-                    "utemezo" if kesz["sajat"] else "kezi")
+                    "utemezo" if kesz["sajat"] else "kezi", atlag, terv_ft)
         self.naplo[sid] = N.hozzaad(self.naplo.get(sid, []), [f])
 
     async def visszatolt(self) -> None:
@@ -555,7 +562,18 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return f.adat() | {"tol": dt_util.as_local(f.tol).isoformat(), "ig": dt_util.as_local(f.ig).isoformat(),
                                "perc": int((f.ig - f.tol).total_seconds() // 60)}
         return {"naplo": [egy(f) for f in reversed(fl[-db:])], "havonta": N.havonta(fl, tz)[-12:],
-                "utolso_futas": egy(fl[-1]) if fl else None}
+                "naponta": N.naponta(fl, tz)[-31:], "utolso_futas": egy(fl[-1]) if fl else None}
+
+    def honap_adat(self, sid: str) -> dict[str, Any]:
+        """0.9.0: az eszköz e havi összesítése (helyi hónap) – a Havi költség szenzornak."""
+        tz = dt_util.get_default_time_zone()
+        most = dt_util.now()
+        h = most.strftime("%Y-%m")
+        fl = [f for f in self.naplo.get(sid, []) if f.tol.astimezone(tz).strftime("%Y-%m") == h]
+        x = (N.havonta(fl, tz) or [{"honap": h, "db": 0, "kwh": 0.0, "ft": 0, "megtakaritas_ft": None, "terv_ft": None, "teny_ft": None}])[0]
+        x["ft_ismert"] = sum(f.ft for f in fl if f.ft is not None)
+        x["napi"] = N.naponta(fl, tz)[-7:]
+        return x
 
     def _kapcsolo(self, sid: str) -> tuple[str | None, bool | None, Any]:
         eid = self.eszkozok()[sid].data.get(CONF_KAPCSOLO)
@@ -638,6 +656,8 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     await self.hass.services.async_call(dom, "press", {"entity_id": eid}, blocking=True)
                 if aram and parancs != "be" and a.sajat and terv.most:  # menet közben: követi a korlát szerinti áramot
                     await self._aram(aram, kw_most, False)
+            if parancs == "be":
+                a.terv_ft = terv.koltseg_ft if terv.negyedek else None  # 0.9.0: tervezett költség a futás naplójához
             if parancs == "be" and self._kapcsolo(sid)[1]:
                 # a kapcsoló már a parancs után visszajelzett: innentől a „ki” kézi közbenyúlás, nem sikertelen parancs
                 a.latta_be = True
@@ -688,4 +708,5 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 **self.naplo_adat(sid),
             }
         return {"vezerles": {nevek[sid]: i.get("vezerles", False) for sid, i in (d.get("eszkozok") or {}).items()}, "korlat_kw": d.get("korlat_kw"), "haz_kw": d.get("haz_kw"),
-                "tobblet_kw": d.get("tobblet_kw"), "arforras": d.get("forras"), "eszkozok": eszk}
+                "tobblet_kw": d.get("tobblet_kw"), "arforras": d.get("forras"), "eszkozok": eszk,
+                "allapot": d.get("diag")}
