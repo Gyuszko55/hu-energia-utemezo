@@ -212,6 +212,12 @@
           "figyelmeztetes": "Warning",
           "hiba": "Error"
         }
+      },
+      "havi_koltseg": {
+        "name": "Monthly cost"
+      },
+      "havi_megtakaritas": {
+        "name": "Monthly savings"
       }
     },
     "binary_sensor": {

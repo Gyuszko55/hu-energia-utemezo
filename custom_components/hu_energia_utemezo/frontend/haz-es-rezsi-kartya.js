@@ -24,7 +24,10 @@
  * kep: /hu_energia_utemezo/haz.jpg       # fotó a házrajz helyett (nem kötelező)
  * teljes: true                          # önálló dashboard (panel nézet): teljes magasság, középre igazítva
  */
-const VERZIO = "1.9.2";
+const VERZIO = "1.10.0";
+/* 1.10.0: megtakarítás a napi átlagárhoz képest (negatív: drágább volt) */
+const megt = (x) => x == null ? null : x >= 0.5 ? `${Math.round(x)} Ft megtakarítás` : x <= -0.5 ? `${Math.round(-x)} Ft-tal drágább az átlagnál` : null;
+const ALLAPOT = { rendben: "rendben", figyelmeztetes: "figyelmeztetés", hiba: "hiba" };
 const FRISSITES_MS = 5 * 60 * 1000;
 
 const ft = (v) => (v === null || v === undefined || isNaN(v) ? "–" : Math.round(Number(v)).toLocaleString("hu-HU") + " Ft");
@@ -706,11 +709,19 @@ class EnergiaKozpontKartya extends HTMLElement {
         const IND = { utemezo: "az ütemező indította", kezi: "kézzel / saját időzítővel" };
         e.naplo.slice(0, 10).forEach((f) => r.push({ c: `${nap(f.tol)} ${ido(f.tol)}–${ido(f.ig)}`, e: `${szam(f.kwh, 2)} kWh`,
           al: [f.felbontas === "ora" ? "órára pontos" : `${f.perc} perc`, f.max_kw ? `max ${szam(f.max_kw, 1)} kW` : null,
-            f.ft != null ? ft(f.ft) : null, IND[f.inditotta] || null].filter(Boolean).join(" · ") }));
+            f.ft != null ? ft(f.ft) : null, megt(f.megtakaritas_ft), f.terv_ft != null ? `tervezett ${ft(f.terv_ft)}` : null,
+            IND[f.inditotta] || null].filter(Boolean).join(" · ") }));
+        if (e.naponta?.length) { /* 1.10.0: napi összesítés */
+          r.push({ fej: `${n} · naponta` });
+          e.naponta.slice(-7).reverse().forEach((h) => r.push({ c: h.nap.slice(5).replace("-", ". ") + ".", e: `${h.db} futás`,
+            al: [`${szam(h.kwh, 1)} kWh`, h.ft != null ? ft(h.ft) : null, megt(h.megtakaritas_ft)].filter(Boolean).join(" · ") }));
+        }
         if (e.havonta?.length) {
           r.push({ fej: `${n} · havonta` });
           e.havonta.slice(-6).reverse().forEach((h) => r.push({ c: h.honap.replace("-", ". ") + ".", e: `${h.db} futás`,
-            al: `${szam(h.kwh, 1)} kWh${h.ft != null ? " · " + ft(h.ft) : ""}` }));
+            al: [`${szam(h.kwh, 1)} kWh`, h.ft != null ? ft(h.ft) : null, megt(h.megtakaritas_ft),
+              h.terv_ft != null ? `tervezett ${ft(h.terv_ft)} / tényleges ${ft(h.teny_ft)}` : null].filter(Boolean).join(" · "),
+            jo: (h.megtakaritas_ft || 0) > 0 }));
         }
       }
       if (!gomb && u?.vezerles && n in u.vezerles) r.push({ c: "Vezérlés", e: u.vezerles[n] ? "be – kapcsol" : "ki – csak javasol", jo: u.vezerles[n] });
@@ -738,6 +749,19 @@ class EnergiaKozpontKartya extends HTMLElement {
         const szb = this._num("szabad_teljesitmeny"); if (szb !== null) r.push({ c: "Szabad most", e: `${szam(szb, 2)} kW`, ent: c.szabad_teljesitmeny, jo: true });
         if (u.tobblet_kw) r.push({ c: "Napelem-többlet most", e: `${szam(u.tobblet_kw, 2)} kW` });
         r.push({ c: "Árforrás", e: ARFORRAS[u.arforras] || u.arforras || "–" });
+        const al = u.allapot; /* 1.10.0: az ütemező állapota (0.6.0+), közös optimalizálás (0.7.0+), előrejelzés (0.8.0+) */
+        if (al) {
+          const okok = [al.vak?.length ? `nincs friss mérés: ${al.vak.join(", ")}` : null, al.tulterheles ? `túlterhelés (${Math.round(al.terheles_arany * 100)} %)` : null,
+            al.tuske ? "rövid túlterhelési csúcs" : null, al.elavult?.length && !al.vak?.length ? `elavult: ${al.elavult.join(", ")}` : null,
+            al.sikertelen?.length ? `sikertelen kapcsolás: ${al.sikertelen.join(", ")}` : null,
+            Object.keys(al.kapcsolasi_hiba || {}).length ? `kapcsolási hiba: ${Object.keys(al.kapcsolasi_hiba).join(", ")}` : null,
+            al.van_ar === false ? "nincs árgörbe" : null].filter(Boolean);
+          r.push({ c: "Állapot", e: ALLAPOT[al.allapot] || al.allapot || "–", al: okok.join(" · ") || null, jo: al.allapot === "rendben" });
+          const o = al.optimalizalas;
+          if (o && o.proba > 1) r.push({ c: "Közös optimalizálás", e: o.javitott ? (o.megtakaritas_ft >= 0.5 ? `${ft(o.megtakaritas_ft)} olcsóbb` : "kevesebb marad ki") : "a mohó terv a legjobb",
+            al: `${o.proba} sorrendet próbált · mohó ${ft(o.moho_ft)}${o.moho_hiany_kwh ? `, ${szam(o.moho_hiany_kwh, 1)} kWh kimaradna` : ""}`, jo: o.javitott });
+          if (al.pv_tobblet_kwh_24h) r.push({ c: "Várható napelem-többlet", e: `${szam(al.pv_tobblet_kwh_24h, 1)} kWh`, al: "a következő 24 órában (előrejelzés)" });
+        }
         eszkSorok(sor, true);
         if (this._hass.user?.is_admin) r.push({ gombok: [{ urlap: "uj", nev: "Eszköz hozzáadása", ikon: "mdi:plus-circle-outline", sugo: "autó, energiatároló, bojler, fogyasztó" }] });
         break;

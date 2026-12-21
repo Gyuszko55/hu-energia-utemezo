@@ -24,17 +24,27 @@ class Futas:
     ft: float | None = None
     felbontas: str = "perc"  # perc | ora (óránkénti összesítésből visszatöltve: a kezdet csak órára pontos)
     inditotta: str | None = None  # utemezo | kezi | None (visszatöltve: nem tudni)
+    atlag_ar: float | None = None  # 0.9.0: a futás napjának átlagára (Ft/kWh) – ehhez mért a megtakarítás
+    terv_ft: float | None = None  # 0.9.0: az ütemező indításakor tervezett költség
+
+    @property
+    def megtakaritas(self) -> float | None:
+        """0.9.0: mennyivel olcsóbb, mint a nap átlagárán (negatív: drágább)."""
+        return None if self.ft is None or self.atlag_ar is None else round(self.kwh * self.atlag_ar - self.ft, 1)
 
     def adat(self) -> dict:
         return {"tol": self.tol.isoformat(), "ig": self.ig.isoformat(), "kwh": round(self.kwh, 3),
                 "max_kw": None if self.max_kw is None else round(self.max_kw, 3),
-                "ft": None if self.ft is None else round(self.ft, 1), "felbontas": self.felbontas, "inditotta": self.inditotta}
+                "ft": None if self.ft is None else round(self.ft, 1), "felbontas": self.felbontas, "inditotta": self.inditotta,
+                "atlag_ar": None if self.atlag_ar is None else round(self.atlag_ar, 2),
+                "terv_ft": None if self.terv_ft is None else round(self.terv_ft, 1), "megtakaritas_ft": self.megtakaritas}
 
     @classmethod
     def betolt(cls, d: dict) -> Futas:
         return cls(datetime.fromisoformat(d["tol"]), datetime.fromisoformat(d["ig"]), float(d.get("kwh") or 0),
                    None if d.get("max_kw") is None else float(d["max_kw"]), None if d.get("ft") is None else float(d["ft"]),
-                   d.get("felbontas") or "perc", d.get("inditotta"))
+                   d.get("felbontas") or "perc", d.get("inditotta"),
+                   None if d.get("atlag_ar") is None else float(d["atlag_ar"]), None if d.get("terv_ft") is None else float(d["terv_ft"]))
 
 
 def futasok_meresbol(pontok: list[tuple[datetime, float | None]], veg: datetime, kuszob_kw: float = KUSZOB_KW,
@@ -108,17 +118,44 @@ def hozzaad(naplo: list[Futas], uj: list[Futas], max_db: int = MAX_DB) -> list[F
     return ki[-max_db:]
 
 
-def havonta(naplo: list[Futas], tz) -> list[dict]:
-    """Havi összesítés (helyi idő szerinti hónap): darab, kWh, Ft (ha minden futásnak ismert a költsége)."""
+def _osszeg(naplo: list[Futas], kulcs, tz) -> list[dict]:
     h: dict[str, dict] = {}
     for f in naplo:
-        k = f.tol.astimezone(tz).strftime("%Y-%m")
-        x = h.setdefault(k, {"honap": k, "db": 0, "kwh": 0.0, "ft": 0.0, "ft_ismert": True})
+        k = kulcs(f.tol.astimezone(tz))
+        x = h.setdefault(k, {"k": k, "db": 0, "kwh": 0.0, "ft": 0.0, "ft_ismert": True, "meg": 0.0, "meg_db": 0,
+                             "terv": 0.0, "teny": 0.0, "terv_db": 0})
         x["db"] += 1
         x["kwh"] += f.kwh
         if f.ft is None:
             x["ft_ismert"] = False
         else:
             x["ft"] += f.ft
-    return [{"honap": x["honap"], "db": x["db"], "kwh": round(x["kwh"], 2), "ft": round(x["ft"]) if x["ft_ismert"] else None}
-            for x in sorted(h.values(), key=lambda x: x["honap"])]
+        if (m := f.megtakaritas) is not None:
+            x["meg"] += m
+            x["meg_db"] += 1
+        if f.terv_ft is not None and f.ft is not None:
+            x["terv"] += f.terv_ft
+            x["teny"] += f.ft
+            x["terv_db"] += 1
+    return [{"k": x["k"], "db": x["db"], "kwh": round(x["kwh"], 2), "ft": round(x["ft"]) if x["ft_ismert"] else None,
+             "megtakaritas_ft": round(x["meg"]) if x["meg_db"] else None,
+             "terv_ft": round(x["terv"]) if x["terv_db"] else None, "teny_ft": round(x["teny"]) if x["terv_db"] else None}
+            for x in sorted(h.values(), key=lambda x: x["k"])]
+
+
+def havonta(naplo: list[Futas], tz) -> list[dict]:
+    """Havi összesítés (helyi idő szerinti hónap): darab, kWh, Ft (ha minden futásnak ismert a költsége); 0.9.0:
+    megtakarítás a napi átlagárhoz képest (az ismert árú futásokból), tervezett és tényleges költség (az ütemező
+    indította futásokból)."""
+    return [{"honap": x.pop("k")} | x for x in _osszeg(naplo, lambda t: t.strftime("%Y-%m"), tz)]
+
+
+def naponta(naplo: list[Futas], tz) -> list[dict]:
+    """0.9.0: napi összesítés (helyi nap), ugyanazokkal a mezőkkel."""
+    return [{"nap": x.pop("k")} | x for x in _osszeg(naplo, lambda t: t.strftime("%Y-%m-%d"), tz)]
+
+
+def napi_atlag(arak: list, nap_helyi: str, tz) -> float | None:
+    """0.9.0: egy helyi nap (ÉÉÉÉ-HH-NN) negyedórás árainak átlaga (Ft/kWh), ha legalább a nap fele ismert."""
+    lista = [p.ar for p in arak if p.ar is not None and p.tol.astimezone(tz).strftime("%Y-%m-%d") == nap_helyi]
+    return round(sum(lista) / len(lista), 3) if len(lista) >= 48 else None

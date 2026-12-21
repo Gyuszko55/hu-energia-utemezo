@@ -1,5 +1,15 @@
 # Változásnapló
 
+## 0.9.0 – 2026-12-22
+
+Elemzés és diagnosztika – az ütemterv negyedik szakasza.
+
+- **Megtakarítás:** minden új futásnál a naplóba kerül a futás napjának átlagára (ha a nap legalább fele ismert), ebből a megtakarítás: fogyasztás × napi átlagár − tényleges költség (negatív, ha drágább volt – pl. kézi indításnál a drága órában). A visszatöltött régi futásoknál nincs ár, ott nem számol.
+- **Tervezett és tényleges költség:** az ütemező indította futásnál az indításkor tervezett költség is a naplóba kerül; a havi összesítés a kettőt egymás mellett mutatja.
+- **Napi összesítés** (az utolsó 31 nap) a havi mellett; mindkettőben darab, kWh, Ft, megtakarítás. A `terv` válaszában `naponta`, a futásoknál `atlag_ar`, `terv_ft`, `megtakaritas_ft`; a válaszban az ütemező `allapot`-a is.
+- **Új szenzorok:** eszközönként *Havi költség* (e havi futások ismert költsége; jellemzők: kWh, futások, megtakarítás, tervezett/tényleges, utolsó 7 nap), az ütemezőn *Havi megtakarítás* (összesen, eszközönkénti bontással). Mindkettő a hónap elején nulláról indul.
+- **Ház és rezsi kártya 1.10.0:** a tervezőben az ütemező *Állapota* (és oka: elavult mérő, túlterhelés, kapcsolási hiba…), a *Közös optimalizálás* eredménye és a *Várható napelem-többlet*; az eszköz futásainál a megtakarítás és a tervezett költség, új *naponta* blokk, a havi sorokban megtakarítás és tervezett/tényleges.
+
 ## 0.8.0 – 2026-12-22
 
 Napelemes és energiatárolós intelligencia – az ütemterv harmadik szakasza.
