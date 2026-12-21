@@ -33,9 +33,21 @@ Sorrend minden percben: védelmi korlát → felhasználói kényszer (Azonnal, 
 
 ## Entitások eszközönként
 
-Következő indulás · Tervezett költség (átlagár, megtakarítás a mostani indításhoz képest, negyedórák) · Miért? · Most menne · Azonnal · Vezérlés · (energiatárolónál) Energiatároló üzemmód. Az ütemezőn: Szabad teljesítmény (ha van korlát és házmérő).
+Következő indulás · Tervezett költség (átlagár, megtakarítás a mostani indításhoz képest, negyedórák) · Miért? · Most menne · Azonnal · Vezérlés · Havi költség (0.9.0) · (energiatárolónál) Energiatároló üzemmód.
 
-Szolgáltatás: `hu_energia_utemezo.terv` (csak válasz) – minden eszköz terve negyedórákkal.
+Az ütemezőn: Szabad teljesítmény (ha van korlát) · **Állapot** (0.6.0, diagnosztikai: rendben / figyelmeztetés / hiba, az okokkal, a közös optimalizálás összevetésével, a fogyasztási profillal és a várható napelem-többlettel) · Havi megtakarítás (0.9.0).
+
+Szolgáltatás: `hu_energia_utemezo.terv` (csak válasz) – minden eszköz terve negyedórákkal, futásnapló, napi és havi összesítés, az ütemező állapota.
+
+**Diagnosztika:** *Beállítások → Eszközök és szolgáltatások → Energia-ütemező → ⋮ → Diagnosztika letöltése* – beállítások, eszközök, állapot és terv egy fájlban (hibabejelentéshez).
+
+## Frissítés 0.x-ről 1.0-ra
+
+Semmit nem kell tenni. Az első indításkor a beállításokba kiírja az azóta bejött mezők alapértékét (mérő elavulási ideje 10 perc, tartalék 0 %, közös optimalizálás és fogyasztási profil be, előrejelzés-szorzó 80 %, eszközönként fontosság 3, energiatárolónál körhatásfok 90 % és kopás 20 Ft/kWh) – ezekkel futott eddig is. Visszalépni 0.9-re lehet, de az 1.0-ban módosított beállítások a régiben nem látszanak. Változott viselkedés (0.5.4 óta): ha korlát van beállítva, és a megadott ház-, fázis- vagy árammérő nem ad friss adatot, az ütemező új eszközt nem indít.
+
+## Tesztelés
+
+Egységtesztek (`tests/`, Home Assistant nélkül is) és integrációs tesztek valódi, tesztkörnyezeti Home Assistanttal (`tests_ha/`, pytest-homeassistant-custom-component): beállítás, entitások, szolgáltatás, kapcsolás, űrlapok, migráció, diagnosztika, eltávolítás. A GitHub minden változtatásnál lefuttatja a legrégebbi támogatott (2025.9) és a legújabb Home Assistanttal is, a hassfest- és a HACS-ellenőrzéssel együtt.
 
 ## Feltétel
 

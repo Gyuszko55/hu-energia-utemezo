@@ -1,7 +1,7 @@
 """Energia-ütemező – állandók."""
 
 DOMAIN = "hu_energia_utemezo"
-VERZIO = "0.9.0"
+VERZIO = "1.0.0"
 ESZKOZ = "eszkoz"  # alárendelt bejegyzés: egy ütemezett eszköz (autótöltő, házi akku, átidőzíthető fogyasztó)
 PLATFORMS = ["sensor", "binary_sensor", "switch"]
 FRISSITES_MP = 60
@@ -25,7 +25,11 @@ CONF_PV_SZORZO = "pv_szorzo"  # 0.8.0: az előrejelzés ennyi %-ával számol (�
 CONF_PROFIL = "alap_profil"  # 0.8.0: napszakos alapterhelés a házmérő előzményéből
 CONF_KOPAS = "kopas_ft"  # 0.8.0, energiatároló: kopás Ft/kWh (merítésenként)
 CONF_KORHATASFOK = "kor_hatasfok"  # 0.8.0, energiatároló: töltés + merítés hatásfoka (%)
-PROFIL_NAP = 14  # ennyi nap óránkénti statisztikájából
+PROFIL_NAP = 14
+# 1.0.0: az 1.0 előtti bejegyzések kiírt alapértékei (a migráció ezeket teszi a beállításokba, ha hiányoznak)
+ALAPERTEK_FO = {"elavult_perc": 10, "tartalek_szazalek": 0, "optimalizalas": True, "alap_profil": True, "pv_szorzo": 80}
+ALAPERTEK_ESZKOZ = {"fontossag": 3}
+ALAPERTEK_AKKU = {"kor_hatasfok": 90, "kopas_ft": 20}  # ennyi nap óránkénti statisztikájából
 TUSKE_ARANY = 1.2  # 0.6.0: egyperces túllépést eddig tűr (a kismegszakító hőkioldója ennél jóval lassabb)
 
 CONF_TIPUS = "tipus"  # auto | akku | fogyaszto

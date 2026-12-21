@@ -17,7 +17,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 
-from .const import DOMAIN, PLATFORMS
+from .const import ALAPERTEK_AKKU, ALAPERTEK_ESZKOZ, ALAPERTEK_FO, DOMAIN, ESZKOZ, PLATFORMS
 from .kartya import kartya_eltavolit, kartya_regisztral, kartya_ujra
 from .koordinator import UtemezoKoordinator
 
@@ -36,6 +36,25 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
     hass.services.async_register(DOMAIN, "terv", _terv, supports_response=SupportsResponse.ONLY)
     await kartya_regisztral(hass)
+    return True
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """1.0.0: az 1.0 előtti (1.1-es) bejegyzés beállításaiba kiírja az azóta bejött mezők alapértékét (a viselkedés nem
+    változik – eddig is ezekkel futott –, de az űrlap és a diagnosztika már a tényleges értéket mutatja). Újabb
+    változatról (visszalépés után) nem tölt be."""
+    if entry.version > 1:
+        return False
+    if entry.minor_version < 2:
+        r = {**entry.data, **entry.options}
+        hass.config_entries.async_update_entry(entry, options={**entry.options, **{k: v for k, v in ALAPERTEK_FO.items() if k not in r}},
+                                               minor_version=2)
+        for sub in list(entry.subentries.values()):
+            if sub.subentry_type != ESZKOZ:
+                continue
+            uj = {**ALAPERTEK_ESZKOZ, **(ALAPERTEK_AKKU if sub.data.get("tipus") == "akku" else {})}
+            if hianyzo := {k: v for k, v in uj.items() if k not in sub.data}:
+                hass.config_entries.async_update_subentry(entry, sub, data={**sub.data, **hianyzo})
     return True
 
 

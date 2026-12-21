@@ -59,6 +59,7 @@ def _tisztit(adat: dict[str, Any]) -> dict[str, Any]:
 
 class UtemezoFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
+    MINOR_VERSION = 2  # 1.0.0: az új beállítások alapértékei kiírva (async_migrate_entry)
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
