@@ -15,7 +15,8 @@
           "vetel": "Grid import (now)",
           "haz_l1": "Phase L1 power",
           "haz_l2": "Phase L2 power",
-          "haz_l3": "Phase L3 power"
+          "haz_l3": "Phase L3 power",
+          "elavult_perc": "Meter staleness limit"
         },
         "data_description": {
           "argorbe": "The electricity account's price curve sensor (Rezsikövető 2.6.0+).",
@@ -24,7 +25,8 @@
           "amper": "0 = no limit. Limit = phases × amps × 230 V.",
           "alap_kw": "Reserved for the rest of the house in future quarter-hours.",
           "vetel": "With solar: the power drawn from the grid now. Used to tell how much of a running device the sun covers when the surplus is zero, so it does not toggle.",
-          "haz_l1": "For 3 phases: all three phase meters are needed for the per-phase limit; optional."
+          "haz_l1": "For 3 phases: all three phase meters are needed for the per-phase limit; optional.",
+          "elavult_perc": "If the house, phase, surplus or grid meter has not reported for this many minutes, it is treated as stale (e.g. disconnected). With a limit set, no new device is started meanwhile. 0 = off."
         }
       }
     }
@@ -43,11 +45,13 @@
           "vetel": "Grid import (now)",
           "haz_l1": "Phase L1 power",
           "haz_l2": "Phase L2 power",
-          "haz_l3": "Phase L3 power"
+          "haz_l3": "Phase L3 power",
+          "elavult_perc": "Meter staleness limit"
         },
         "data_description": {
           "vetel": "With solar: the power drawn from the grid now. Used to tell how much of a running device the sun covers when the surplus is zero, so it does not toggle.",
-          "haz_l1": "For 3 phases: all three phase meters are needed for the per-phase limit; optional."
+          "haz_l1": "For 3 phases: all three phase meters are needed for the per-phase limit; optional.",
+          "elavult_perc": "If the house, phase, surplus or grid meter has not reported for this many minutes, it is treated as stale (e.g. disconnected). With a limit set, no new device is started meanwhile. 0 = off."
         }
       }
     }

@@ -15,7 +15,8 @@
           "vetel": "Hálózati vételezés (most)",
           "haz_l1": "L1 fázis teljesítménye",
           "haz_l2": "L2 fázis teljesítménye",
-          "haz_l3": "L3 fázis teljesítménye"
+          "haz_l3": "L3 fázis teljesítménye",
+          "elavult_perc": "Mérő elavulási ideje"
         },
         "data_description": {
           "argorbe": "A villanyfiók Árgörbe szenzora (Rezsikövető 2.6.0+).",
@@ -24,7 +25,8 @@
           "amper": "0 = nincs korlát. A korlát fázisok × amper × 230 V.",
           "alap_kw": "A jövő negyedóráiban ennyit foglal le a ház többi fogyasztójának.",
           "vetel": "Ha napelemes vagy: a hálózatból most vett teljesítmény. Ebből tudja, mennyit fedez a nap a menő eszközből, ha a többlet nulla – így nem kapcsol ki-be.",
-          "haz_l1": "3 fázisnál: mind a három fázis mérője kell a fázisonkénti korláthoz; üresen hagyható."
+          "haz_l1": "3 fázisnál: mind a három fázis mérője kell a fázisonkénti korláthoz; üresen hagyható.",
+          "elavult_perc": "Ha a ház-, fázis-, többlet- vagy vételmérő ennyi perce nem jelentett, elavultnak veszi (pl. leszakadt). Korlátnál ilyenkor új eszközt nem indít. 0 = nem vizsgálja."
         }
       }
     }
@@ -43,11 +45,13 @@
           "vetel": "Hálózati vételezés (most)",
           "haz_l1": "L1 fázis teljesítménye",
           "haz_l2": "L2 fázis teljesítménye",
-          "haz_l3": "L3 fázis teljesítménye"
+          "haz_l3": "L3 fázis teljesítménye",
+          "elavult_perc": "Mérő elavulási ideje"
         },
         "data_description": {
           "vetel": "Ha napelemes vagy: a hálózatból most vett teljesítmény. Ebből tudja, mennyit fedez a nap a menő eszközből, ha a többlet nulla – így nem kapcsol ki-be.",
-          "haz_l1": "3 fázisnál: mind a három fázis mérője kell a fázisonkénti korláthoz; üresen hagyható."
+          "haz_l1": "3 fázisnál: mind a három fázis mérője kell a fázisonkénti korláthoz; üresen hagyható.",
+          "elavult_perc": "Ha a ház-, fázis-, többlet- vagy vételmérő ennyi perce nem jelentett, elavultnak veszi (pl. leszakadt). Korlátnál ilyenkor új eszközt nem indít. 0 = nem vizsgálja."
         }
       }
     }

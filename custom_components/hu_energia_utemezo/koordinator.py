@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 from dataclasses import asdict
 from datetime import datetime, timedelta
 from typing import Any
@@ -18,7 +19,7 @@ from .const import (
     CONF_ALAP_KW, CONF_AMPER, CONF_ARAM, CONF_ARGORBE, CONF_CEL_SOC, CONF_DARABOLHATO, CONF_FAZIS, CONF_HATARIDO, CONF_HAZ,
     CONF_KAPACITAS, CONF_KAPCSOLO, CONF_KW, CONF_KWH, CONF_MIN_SOC, CONF_SOC, CONF_TIPUS, CONF_TOBBLET, DOMAIN, ESZKOZ, FRISSITES_MP,
     HATASFOK, CONF_HOMERO, CONF_LITER, CONF_CEL_C, CONF_HISZT, CONF_LEGIO, CONF_LEGIO_C, CONF_COP,
-    CONF_ESZK_FAZIS, CONF_HAZ_L, CONF_KOMFORT_C, CONF_MERES, CONF_VETEL, ESZK_FAZIS,
+    CONF_ESZK_FAZIS, CONF_HAZ_L, CONF_KOMFORT_C, CONF_MERES, CONF_VETEL, ESZK_FAZIS, CONF_ELAVULT, ELAVULT_PERC,
 )
 from .motor.terv import (
     NEGYED, Ar, Eszkoz, Terv, akku_mod, bojler_cel, bojler_igeny_kwh, futo_foglalas, igeny_kwh, indoklas, kovetkezo_hatarido,
@@ -36,9 +37,10 @@ def _szam(hass: HomeAssistant, eid: str | None) -> float | None:
     if not eid or (s := hass.states.get(eid)) is None:
         return None
     try:
-        return float(s.state)
+        v = float(s.state)
     except (TypeError, ValueError):
         return None
+    return v if math.isfinite(v) else None  # 0.5.4: a „nan”, „inf” szöveg is számnak látszana
 
 
 def _kw(hass: HomeAssistant, eid: str | None) -> float | None:
@@ -66,6 +68,28 @@ def _ar_most(arak: list[Ar], most: datetime) -> float | None:
     return next((p.ar for p in arak if p.tol <= most < p.tol + NEGYED), None)
 
 
+def _ar_atlag(arak: list[Ar], tol: datetime, ig: datetime) -> float | None:
+    """0.5.4: a [tol, ig) szakasz időarányos átlagára (Ft/kWh). Ha közben negyedóra-határ (árváltás) van, a két
+    szakasz a saját árával számít, nem az egész a mostanival. Az ár nélküli részt kihagyja; ha sehol nincs ár: None."""
+    if ig <= tol:
+        return _ar_most(arak, ig)
+    sum_ft = sum_s = 0.0
+    for p in arak:
+        a, b = max(p.tol, tol), min(p.tol + NEGYED, ig)
+        if b > a and p.ar is not None:
+            s = (b - a).total_seconds()
+            sum_ft, sum_s = sum_ft + s * p.ar, sum_s + s
+    return sum_ft / sum_s if sum_s else None
+
+
+def _kor_perc(s: Any, most: datetime) -> float | None:
+    """0.5.4: hány perce jelentett utoljára a szenzor (last_reported: változatlan értéknél is frissül); None: nem tudni."""
+    t = getattr(s, "last_reported", None) or getattr(s, "last_updated", None)
+    if not isinstance(t, datetime):
+        return None
+    return (most - dt_util.as_utc(t)).total_seconds() / 60
+
+
 def _tized(x: float, n: int = 2) -> str:
     return f"{x:.{n}f}".replace(".", ",")
 
@@ -83,6 +107,7 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._kw_most: dict[str, float] = {}  # amennyivel a sajátként bekapcsolt eszköz most tervezetten megy
         self._figyelmeztetve: set[str] = set()
         self._sikertelen: set[str] = set()  # 0.4.4: a sikertelen bekapcsolásról már szólt (a következő sikeresig nem ismétli)
+        self._elavult: set[str] = set()  # 0.5.4: az elavultként jelzett mérők (a visszatérésig nem ismétli)
 
     async def betolt(self) -> None:
         d = await self._tar.async_load() or {}
@@ -127,6 +152,29 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
         amper = float(self.beall.get(CONF_AMPER) or 0)
         return round(int(self.beall.get(CONF_FAZIS) or 1) * amper * FESZULTSEG / 1000, 2) if amper > 0 else None
 
+    def _mert_kw(self, eid: str | None, most: datetime) -> float | None:
+        """0.5.4: a fő mérők (ház, fázisok, többlet, vétel) értéke kW-ban – None, ha nincs, nem szám, vagy elavult
+        (a beállított percnél régebben jelentett: pl. leszakadt a mérő, de az utolsó értéke megmaradt)."""
+        v = _kw(self.hass, eid)
+        if v is None:
+            if eid and eid not in self._elavult:
+                self._elavult.add(eid)
+                st = self.hass.states.get(eid)
+                _LOGGER.warning("%s: nem ad számot (%s) – nem számol vele", eid, st.state if st is not None else "nincs ilyen entitás")
+            return None
+        perc = float(self.beall.get(CONF_ELAVULT, ELAVULT_PERC) or 0)
+        kor = _kor_perc(self.hass.states.get(eid), most) if perc > 0 else None
+        if kor is not None and kor > perc:
+            if eid not in self._elavult:
+                self._elavult.add(eid)
+                _LOGGER.warning("%s: %d perce nem jelentett (határ: %d perc) – elavultnak veszi, nem számol vele",
+                                eid, int(kor), int(perc))
+            return None
+        if eid in self._elavult:
+            self._elavult.discard(eid)
+            _LOGGER.info("%s: újra friss mérés", eid)
+        return v
+
     def arak(self) -> tuple[list[Ar], str | None]:
         s = self.hass.states.get(self.beall.get(CONF_ARGORBE) or "")
         if s is None:
@@ -146,16 +194,20 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
         most = dt_util.utcnow()
         arak, forras = self.arak()
         b = self.beall
-        tobblet_kw = max(_kw(self.hass, b.get(CONF_TOBBLET)) or 0.0, 0.0)
+        tobblet_kw = max(self._mert_kw(b.get(CONF_TOBBLET), most) or 0.0, 0.0)  # elavult többlet: 0 (nem számít rá)
         ts = self.hass.states.get(b.get(CONF_TOBBLET) or "")
         tobblet_ar = ts.attributes.get("betap_ar") if ts is not None else None
-        haz_kw = _kw(self.hass, b.get(CONF_HAZ))
+        haz_kw = self._mert_kw(b.get(CONF_HAZ), most)
         korlat = self.korlat_kw()
-        vetel_kw = _kw(self.hass, b.get(CONF_VETEL)) if b.get(CONF_VETEL) else None
+        vetel_kw = self._mert_kw(b.get(CONF_VETEL), most) if b.get(CONF_VETEL) else None
         # 0.4.5: fázisonkénti korlát – 3 fázisnál, ha mind a három fázis mérője megvan és ad értéket
-        fazis_l = [_kw(self.hass, b.get(k)) for k in CONF_HAZ_L]
+        fazis_l = [self._mert_kw(b.get(k), most) for k in CONF_HAZ_L]
         amper = float(b.get(CONF_AMPER) or 0)
         fazisos = str(b.get(CONF_FAZIS) or "1") == "3" and amper > 0 and all(x is not None for x in fazis_l)
+        # 0.5.4: ha van korlát, és a megadott ház- vagy fázismérő elavult vagy nem ad számot, nem tudni, mennyi a szabad
+        # teljesítmény: újat nem indít (ami megy, megy tovább; a tervezés és a Miért-sor működik)
+        merok = [b.get(CONF_HAZ)] + ([b.get(x) for x in CONF_HAZ_L] if str(b.get(CONF_FAZIS) or "1") == "3" else [])
+        vak = [e for e in merok if e and e in self._elavult] if korlat is not None else []
         fazis_korlat = round(amper * FESZULTSEG / 1000, 2) if fazisos else None
         dt_s = (most - self._utolso).total_seconds() if self._utolso else 0.0
         self._utolso = most
@@ -236,7 +288,8 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 be = self._kapcsolo(sid)[1] if d.get(CONF_KAPCSOLO) else None
                 megy = be is True or (be is None and sajat)
                 kw_k = self._kw_most.get(sid, float(d.get(CONF_KW) or 0)) if sajat else float(d.get(CONF_KW) or 0)
-            if (kesz := kulso_lepes(a, most, megy, kw_k, _ar_most(arak, most), dt_s, sajat=sajat)) is not None:
+            ar_k = _ar_atlag(arak, most - timedelta(seconds=min(dt_s, 900)), most) if dt_s > 0 else _ar_most(arak, most)
+            if (kesz := kulso_lepes(a, most, megy, kw_k, ar_k, dt_s, sajat=sajat)) is not None:
                 self._naploz(sid, kesz)
             if a.kulso_tol is not None and not a.kulso_sajat:
                 info[sid]["kulso"] = {"kezdes": dt_util.as_local(a.kulso_tol).isoformat(), "kw": round(kw_k or 0.0, 3) if megy else 0.0,
@@ -248,6 +301,9 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # minimális be-/kikapcsolási idő: csak ha valóban kapcsol (Vezérlés be)
             kell, tilos = minido(a, most, azonnal=self.azonnal.get(sid, False) or bool(bojler.get("komfort"))) if self.vezerles.get(sid) else (False, False)
             info[sid]["minido"] = "be" if kell else "ki" if tilos else None
+            if vak and not a.sajat:
+                tilos, kell = True, False
+                info[sid]["vak"] = True
             eszk.append(Eszkoz(sid, sub.title, tipus, float(d.get(CONF_KW) or 0), igeny, hatarido=hat,
                                darabolhato=bool(d.get(CONF_DARABOLHATO, tipus != "fogyaszto")),
                                azonnal=self.azonnal.get(sid, False) or bool(bojler.get("komfort")),
@@ -288,6 +344,8 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 i["miert"] = f"{i['nev']}: lefutott – a következő ciklusban (a határidő után) indulhat újra."
             if a.felulirva:
                 i["miert"] += " Kézzel közbenyúltak: a határidőig nem kapcsol."
+            if i.get("vak"):
+                i["miert"] += f" A mérő ({', '.join(vak)}) nem ad friss adatot: amíg vissza nem jön, most nem indít."
             if (k := i.get("kulso")) is not None:
                 i["miert"] += (f" Ütemezésen kívül megy {dt_util.as_local(a.kulso_tol).strftime('%H:%M')} óta"
                                + (" (most szünetel)" if k["szunet"] else f", most {_tized(k['kw'])} kW")
@@ -307,7 +365,7 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
             ki[sid] = i
         self._ment()
         return {"most": most, "forras": forras, "korlat_kw": korlat, "haz_kw": haz_kw, "tobblet_kw": tobblet_kw,
-                "tobblet_ar": tobblet_ar, "eszkozok": ki, "van_ar": bool(arak)}
+                "tobblet_ar": tobblet_ar, "eszkozok": ki, "van_ar": bool(arak), "elavult": sorted(self._elavult)}
 
     def _naploz(self, sid: str, kesz: dict[str, Any]) -> None:
         """Lezárult futás a naplóba (a tüskéket kihagyja)."""
@@ -406,8 +464,8 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if a.sajat and not self.vezerles.get(sid):
                 a.sajat = False  # a vezérlést kikapcsolták: ami megy, megy tovább, de már nem az övé
             return
-        if st is None or st.state == "unavailable":
-            return  # az eszköz nem elérhető: nem nyúl hozzá
+        if st is None or st.state in ("unavailable", "unknown"):
+            return  # 0.5.4: az eszköz nem elérhető vagy az állapota ismeretlen: nem nyúl hozzá (a tervezés megy tovább)
         kw_most = terv.kw_negyed[0] if terv.most and terv.kw_negyed else float(d.get(CONF_KW) or 0)
         parancs = lepes(a, most, terv_most=terv.most, kw_most=kw_most if a.sajat else 0.0,
                         darabolhato=bool(d.get(CONF_DARABOLHATO, i["tipus"] != "fogyaszto")),

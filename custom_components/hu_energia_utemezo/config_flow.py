@@ -18,7 +18,7 @@ from .const import (
     CONF_ALAP_KW, CONF_AMPER, CONF_ARGORBE, CONF_CEL_SOC, CONF_DARABOLHATO, CONF_FAZIS, CONF_HATARIDO, CONF_HAZ,
     CONF_ARAM, CONF_KAPACITAS, CONF_KAPCSOLO, CONF_MERES, CONF_KW, CONF_KWH, CONF_MIN_SOC, CONF_SOC, CONF_TIPUS, CONF_TOBBLET, DOMAIN, ESZKOZ,
     CONF_HOMERO, CONF_LITER, CONF_CEL_C, CONF_HISZT, CONF_LEGIO, CONF_LEGIO_C, CONF_COP,
-    CONF_ESZK_FAZIS, CONF_HAZ_L, CONF_KOMFORT_C, CONF_VETEL, ESZK_FAZIS, TIPUSOK,
+    CONF_ESZK_FAZIS, CONF_HAZ_L, CONF_KOMFORT_C, CONF_VETEL, ESZK_FAZIS, TIPUSOK, CONF_ELAVULT, ELAVULT_PERC,
 )
 
 
@@ -43,6 +43,7 @@ def _fo_sema(r: dict[str, Any]) -> vol.Schema:
         vol.Required(CONF_ALAP_KW, default=r.get(CONF_ALAP_KW, 0.5)): _szam(0, 30, 0.1, "kW"),
         _opc(CONF_VETEL, r): EntitySelector(EntitySelectorConfig(domain="sensor", device_class="power")),
         **{_opc(k, r): EntitySelector(EntitySelectorConfig(domain="sensor", device_class="power")) for k in CONF_HAZ_L},
+        vol.Required(CONF_ELAVULT, default=r.get(CONF_ELAVULT, ELAVULT_PERC)): _szam(0, 120, 1, "perc"),
     })
 
 
