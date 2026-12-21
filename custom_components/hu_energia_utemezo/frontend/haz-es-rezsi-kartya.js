@@ -24,7 +24,7 @@
  * kep: /hu_energia_utemezo/haz.jpg       # fotó a házrajz helyett (nem kötelező)
  * teljes: true                          # önálló dashboard (panel nézet): teljes magasság, középre igazítva
  */
-const VERZIO = "1.9.1";
+const VERZIO = "1.9.2";
 const FRISSITES_MS = 5 * 60 * 1000;
 
 const ft = (v) => (v === null || v === undefined || isNaN(v) ? "–" : Math.round(Number(v)).toLocaleString("hu-HU") + " Ft");
@@ -163,7 +163,7 @@ const TIKON = { auto: "mdi:car-electric", akku: "mdi:home-battery", fogyaszto: "
   "3f": "mdi:sine-wave", l1: "mdi:numeric-1-circle-outline", l2: "mdi:numeric-2-circle-outline", l3: "mdi:numeric-3-circle-outline" };
 const UCSOP = [["Alapadatok", ["nev", "tipus", "teljesitmeny_kw", "eszkoz_fazis", "hatarido", "darabolhato"]], ["Igény", ["soc_entitas", "kapacitas_kwh", "cel_soc", "min_soc", "igeny_kwh"]],
   ["Víz", ["homero", "liter", "cel_c", "komfort_c", "hiszterezis", "legionella", "legionella_c", "cop"]], ["Vezérlés", ["kapcsolo", "aram_entitas", "teljesitmeny_szenzor"]]];
-const KOZMU = { villany: "villany", gaz: "gáz", viz: "víz", hulladek: "szemét", tavkozles: "távközlés", tavho: "távhő", csatorna: "csatorna" };
+const KOZMU = { villany: "villany", gaz: "gáz", viz: "víz", hulladek: "szemét", tavkozles: "távközlés", tavho: "távhő", csatorna: "csatorna", kozos: "közös költség", hitel: "hitel, lízing" };
 
 class EnergiaKozpontKartya extends HTMLElement {
   setConfig(config) {
@@ -491,6 +491,25 @@ class EnergiaKozpontKartya extends HTMLElement {
   /* 1.3.4: fix díjas fiók (szemétszállítás, távközlés): nincs mennyiség, se egységár */
   _fix(f) { return f.egyseg === "db" && !f.eddig_mennyiseg && !f.varhato_mennyiseg && !f.aktualis_ar; }
 
+  /* 1.9.2: a hitel/lízing fiókok (Rezsikövető 2.8.0) törlesztője nem rezsi – külön mutatjuk. A háztartás várható
+     összegéből a hitelfiók része a „Rezsi várható összesen” szenzor fiókonkénti bontásából (ennek híján a fiók várható
+     összege) jön le; a fizetendő, a lejárt és a határidő fiókonként. Hitelfiók nélkül null. */
+  _hitelBontas(h) {
+    const hk = (h?.fiokok || []).filter((f) => f.kozmu === "hitel" && !f.megszunt);
+    if (!hk.length) return null;
+    const sz = Object.values(this._hass?.states || {}).find((s) => s.entity_id.startsWith("sensor.") && s.entity_id.endsWith("_rezsi_varhato_osszesen")
+      && s.attributes?.fiokok && (s.attributes.friendly_name || "").startsWith(h.nev));
+    const resz = (f) => Number(sz?.attributes.fiokok[f.nev] ?? f.varhato_ft) || 0;
+    const ossz = (fn) => hk.reduce((a, f) => a + fn(f), 0);
+    const hatar = (lista) => lista.map((f) => f.hatarido).filter(Boolean).sort()[0] || null;
+    const tobbi = (h.fiokok || []).filter((f) => f.kozmu !== "hitel" && !f.megszunt);
+    const hitel = { fiokok: hk, varhato_ft: ossz(resz), havi_ft: ossz((f) => Number(f.varhato_ft) || 0),
+      fizetendo_ft: ossz((f) => Number(f.fizetendo_ft) || 0), lejart_ft: ossz((f) => Number(f.lejart_ft) || 0), hatarido: hatar(hk) };
+    const rezsi = { varhato_ft: h.varhato_ft != null ? h.varhato_ft - hitel.varhato_ft : null,
+      fizetendo_ft: Math.max(0, (h.fizetendo_ft || 0) - hitel.fizetendo_ft), lejart_ft: Math.max(0, (h.lejart_ft || 0) - hitel.lejart_ft), hatarido: hatar(tobbi.filter((f) => f.fizetendo_ft)) };
+    return { hitel, rezsi };
+  }
+
   /* 1.3.4: „Eddig” a fix díjas fiókok nélkül – a háztartás „Rezsi eddig összesen” szenzorának fiókonkénti bontásából;
      ennek híján a Rezsikövető összege */
   _eddig(h) {
@@ -557,6 +576,14 @@ class EnergiaKozpontKartya extends HTMLElement {
     const c = this._c, h = this._haz, u = this._utem;
     const t = [];
     if (h) {
+      const hb = this._hitelBontas(h);
+      if (hb) {
+        const { rezsi: rz, hitel: hi } = hb;
+        t.push({ ikon: "mdi:file-document-check-outline", cim: "Számla előrejelzése és ellenőrzése",
+          sor: [`Rezsi ebben az időszakban várhatóan ${ft(rz.varhato_ft)}`, `Eddig ${ft(this._eddig(h))} (fix díjak nélkül)`,
+            rz.fizetendo_ft ? `Fizetendő rezsi ${ft(rz.fizetendo_ft)}${rz.hatarido ? ", határidő " + nap(rz.hatarido) : ""}` : "Nincs fizetendő rezsiszámla",
+            `Hitel, lízing: ${ft(hi.havi_ft)}/hó${hi.fizetendo_ft ? `, fizetendő ${ft(hi.fizetendo_ft)}${hi.hatarido ? " · " + nap(hi.hatarido) : ""}` : ""}`] });
+      } else
       t.push({ ikon: "mdi:file-document-check-outline", cim: "Számla előrejelzése és ellenőrzése",
         sor: [`Ebben az időszakban várhatóan ${ft(h.varhato_ft)}`, `Eddig ${ft(this._eddig(h))} (fix díjak nélkül)`,
           h.fizetendo_ft ? `Fizetendő ${ft(h.fizetendo_ft)}${h.kovetkezo_hatarido ? ", határidő " + nap(h.kovetkezo_hatarido) : ""}` : "Nincs fizetendő számla"] });
@@ -815,21 +842,40 @@ class EnergiaKozpontKartya extends HTMLElement {
         break;
       }
       case "szamla": {
-        if (h) {
+        const hb = h && this._hitelBontas(h);
+        if (hb) {
+          // 1.9.2: rezsi és hitel/lízing külön, alul együtt
+          const { rezsi: rz, hitel: hi } = hb;
+          r.push({ fej: `${h.nev} · rezsi` });
+          r.push({ c: "Várható ebben az időszakban", e: ft(rz.varhato_ft) });
+          r.push({ c: "Eddig", e: ft(this._eddig(h)), al: "a fix díjas fiókok (havi-, negyedéves díj) nélkül" });
+          r.push({ c: "Fizetendő", e: ft(rz.fizetendo_ft), al: rz.hatarido ? `legközelebbi határidő: ${datum(rz.hatarido)}` : null, rossz: rz.lejart_ft > 0 });
+          if (rz.lejart_ft) r.push({ c: "Lejárt", e: ft(rz.lejart_ft), rossz: true });
+          r.push({ fej: "Hitel, lízing" });
+          r.push({ c: "Havi törlesztő", e: ft(hi.havi_ft) });
+          r.push({ c: "Fizetendő", e: ft(hi.fizetendo_ft), al: hi.hatarido ? `esedékes: ${datum(hi.hatarido)}` : null, rossz: hi.lejart_ft > 0 });
+          if (hi.lejart_ft) r.push({ c: "Lejárt", e: ft(hi.lejart_ft), rossz: true });
+          r.push({ fej: "Együtt" });
+          r.push({ c: "Várható ebben az időszakban", e: ft(h.varhato_ft), al: `rezsi ${ft(rz.varhato_ft)} + törlesztők ${ft(hi.varhato_ft)}` });
+          r.push({ c: "Fizetendő", e: ft(h.fizetendo_ft), al: h.kovetkezo_hatarido ? `legközelebbi határidő: ${datum(h.kovetkezo_hatarido)}` : null, rossz: h.lejart_ft > 0 });
+        } else if (h) {
           r.push({ fej: h.nev });
           r.push({ c: "Várható ebben az időszakban", e: ft(h.varhato_ft) });
           r.push({ c: "Eddig", e: ft(this._eddig(h)), al: "a fix díjas fiókok (havi-, negyedéves díj) nélkül" });
           r.push({ c: "Fizetendő", e: ft(h.fizetendo_ft), al: h.kovetkezo_hatarido ? `legközelebbi határidő: ${datum(h.kovetkezo_hatarido)}` : null, rossz: h.lejart_ft > 0 });
           if (h.lejart_ft) r.push({ c: "Lejárt", e: ft(h.lejart_ft), rossz: true });
+        }
+        if (h) {
           r.push({ fej: "Fiókonként · eddig / várható" });
           // 1.3.3: fix díjas fiók (szemétszállítás, távközlés, közös költség): nincs napra arányosított rész, a teljes díj
           const fix = (f) => this._fix(f);
           const utem = (f) => { const i = f.idoszak || []; if (i.length < 2) return "díj";
             const ho = Math.round((new Date(i[1]) - new Date(i[0])) / 2629800000);
+            if (f.kozmu === "hitel") return ho === 1 ? "havi törlesztő" : "törlesztő";
             return ho === 1 ? "havidíj" : ho === 3 ? "negyedéves díj" : ho === 12 ? "éves díj" : `${ho} havi díj`; };
           fk.forEach((f) => r.push({ c: f.nev, e: fix(f) ? `${ft(f.varhato_ft)} ${utem(f)}` : `${ft(f.eddig_ft)} / ${ft(f.varhato_ft)}`,
             al: [f.fizetendo_ft ? `fizetendő ${ft(f.fizetendo_ft)}${f.hatarido ? " · " + nap(f.hatarido) : ""}` : null,
-              f.kovetkezo_szamla?.datum ? `következő számla ${nap(f.kovetkezo_szamla.datum)}${f.kovetkezo_szamla.osszeg_ft ? " ~" + ft(f.kovetkezo_szamla.osszeg_ft) : ""}` : null,
+              f.kovetkezo_szamla?.datum ? `${f.kozmu === "hitel" ? "következő törlesztő" : "következő számla"} ${nap(f.kovetkezo_szamla.datum)}${f.kovetkezo_szamla.osszeg_ft ? " ~" + ft(f.kovetkezo_szamla.osszeg_ft) : ""}` : null,
               f.varhato_eves_egyenleg_ft ? `várható éves elszámolás ${f.varhato_eves_egyenleg_ft > 0 ? "+" : ""}${ft(f.varhato_eves_egyenleg_ft)}` : null].filter(Boolean).join(" · ") || null,
             rossz: f.lejart_ft > 0 }));
         }

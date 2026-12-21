@@ -48,7 +48,7 @@ Az ár-sávhoz a Rezsikövető Árgörbe szenzora kell (`argorbe:`; üresen az e
 | [HC Thermostat](https://github.com/Gyuszko55/hc-thermostat) (nem kötelező) | „miért fűt” szöveg, hőigény, a fűtés mai költsége és fogyasztása | helyette a Rezsikövető gázfiókjának havi adatai látszanak |
 | Beállított szenzorok | ház teljesítménye, napelem, akku | az adott csempe halvány |
 
-A kártya magától csak két dolgot számol: W → kW átváltást, és a Számla csempe „Eddig” összegét a fix díjas fiókok (szemétszállítás, távközlés) nélkül.
+A kártya magától csak három dolgot számol: W → kW átváltást, a Számla csempe „Eddig” összegét a fix díjas fiókok (szemétszállítás, távközlés) nélkül, és – ha van hitel/lízing fiók (Rezsikövető 2.8.0+) – a rezsi és a törlesztők szétválasztását (a háztartás összegéből a hitelfiókok része; a felugróban mindkettő és együtt is).
 
 ## Telepítés
 
