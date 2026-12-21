@@ -22,11 +22,13 @@ from .const import (
     HATASFOK, CONF_HOMERO, CONF_LITER, CONF_CEL_C, CONF_HISZT, CONF_LEGIO, CONF_LEGIO_C, CONF_COP,
     CONF_ESZK_FAZIS, CONF_HAZ_L, CONF_KOMFORT_C, CONF_MERES, CONF_VETEL, ESZK_FAZIS, CONF_ELAVULT, ELAVULT_PERC,
     CONF_HAZ_I, CONF_TARTALEK, TUSKE_ARANY, CONF_OPTIMALIZAL, CONF_FONTOSSAG,
+    CONF_PV_ELORE, CONF_PV_SZORZO, CONF_PROFIL, CONF_KOPAS, CONF_KORHATASFOK, PROFIL_NAP,
 )
 from .motor.terv import (
     NEGYED, Ar, Eszkoz, Terv, akku_mod, bojler_cel, bojler_igeny_kwh, futo_foglalas, igeny_kwh, indoklas, kovetkezo_hatarido,
     negyed_kezdete, tervez,
 )
+from .motor import elore as EL
 from .motor import naplo as N
 from .motor.vegrehajt import KI_PROBA, MIN_BE, MIN_KI, TURELEM, Allapot, aram_a, kulso_lepes, lepes, minido, uj_ciklus
 
@@ -109,6 +111,8 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
     _elozo_meres: tuple[float | None, list[float | None]] | None = None  # 0.6.0: az előző (nem túlterhelt) mérés
     _tul_elozo = False  # 0.6.0: az előző frissítésben is túlterhelés volt
     _tul_jelezve = False
+    _profil: dict[int, float] = {}  # 0.8.0: napszakos alapterhelés (helyi óra → kW); csak újra-értékadással változik
+    _profil_ido: datetime | None = None
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         super().__init__(hass, _LOGGER, name=DOMAIN, update_interval=timedelta(seconds=FRISSITES_MP), config_entry=entry)
@@ -163,6 +167,36 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def _valtozott(self, _esemeny: Any) -> None:
         """Az árgörbe vagy a többlet változott: újratervez (az eseményhurokban, késleltetve összevonva)."""
         self.config_entry.async_create_background_task(self.hass, self.async_request_refresh(), "ütemező újratervezés")
+
+    async def profil_frissit(self) -> None:
+        """0.8.0: napszakos alapterhelés a házmérő óránkénti statisztikájából (az utolsó PROFIL_NAP nap, óránként a
+        felső negyedes érték). Háttérben, induláskor és 6 óránként."""
+        eid = self.beall.get(CONF_HAZ)
+        if not eid or not self.beall.get(CONF_PROFIL, True) or (st := self.hass.states.get(eid)) is None:
+            return
+        try:
+            from homeassistant.components.recorder import get_instance, statistics  # noqa: PLC0415
+        except ImportError:
+            return
+        egys = (st.attributes.get("unit_of_measurement") or "").lower()
+        szor = 0.001 if egys == "w" else 1000.0 if egys == "mw" else 1.0
+        most = dt_util.utcnow()
+        try:
+            stat = await get_instance(self.hass).async_add_executor_job(
+                lambda: statistics.statistics_during_period(self.hass, most - timedelta(days=PROFIL_NAP), most, {eid},
+                                                            "hour", None, {"mean"}))
+        except Exception:  # noqa: BLE001 – a profil hiánya nem állítja meg az ütemezőt (marad az állandó alapterhelés)
+            _LOGGER.warning("A fogyasztási profil nem számolható (%s)", eid, exc_info=True)
+            return
+        pontok = []
+        for x in stat.get(eid, []):
+            t = x["start"]
+            t = dt_util.utc_from_timestamp(t) if isinstance(t, (int, float)) else t
+            if x.get("mean") is not None:
+                pontok.append((t, float(x["mean"]) * szor))
+        self._profil = EL.profil(pontok, dt_util.get_default_time_zone())
+        self._profil_ido = most
+        _LOGGER.info("Fogyasztási profil: %d óra, %d mérésből", len(self._profil), len(pontok))
 
     def _szorzo(self) -> float:
         """0.6.0: a biztonsági tartalékkal csökkentett korlát szorzója."""
@@ -363,13 +397,23 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                                # a mért többletből a saját, most menő eszköz fogyasztása már hiányzik: visszakapja
                                most_megy_kw=self._kw_most.get(sid, float(d.get(CONF_KW) or 0))
                                if a.sajat and self.vezerles.get(sid) else 0.0))
+        # 0.8.0: napszakos alapterhelés és várható napelem-többlet a jövő negyedóráira
+        tz = dt_util.get_default_time_zone()
+        jovo = [p.tol for p in arak if p.tol >= t0] or [t0 + NEGYED * x for x in range(96)]
+        alap_q = EL.alap_negyedek(self._profil, jovo, tz) if self._profil and b.get(CONF_PROFIL, True) else {}
+        alap_kw = float(b.get(CONF_ALAP_KW) or 0)
+        elore_t: dict[datetime, float] = {}
+        if b.get(CONF_PV_ELORE) and (pvs := self.hass.states.get(b[CONF_PV_ELORE])) is not None:
+            pv = EL.pv_negyedek(EL.pv_pontok(dict(pvs.attributes)), float(b.get(CONF_PV_SZORZO) or 80) / 100)
+            elore_t = EL.tobblet_elore(pv, alap_q, alap_kw, t0)
         opt: dict[str, Any] = {}
-        fn = partial(tervez, arak, most, eszk, korlat_kw=korlat, alap_kw=float(b.get(CONF_ALAP_KW) or 0),
+        fn = partial(tervez, arak, most, eszk, korlat_kw=korlat, alap_kw=alap_kw,
                      most_haz_kw=haz_kw, tobblet_kw=tobblet_kw,
                      tobblet_ar=None if tobblet_ar is None else float(tobblet_ar),
                      foglalas=foglalas, fazis_korlat_kw=fazis_korlat, most_fazis_kw=most_fazis,
                      foglalas_f=foglalas_f if fazisos else None, vetel_kw=vetel_kw,
-                     optimalizal=bool(b.get(CONF_OPTIMALIZAL, True)), info=opt)
+                     optimalizal=bool(b.get(CONF_OPTIMALIZAL, True)), info=opt, alap_q=alap_q or None,
+                     elore=elore_t or None)
         # 0.7.0: a tervezés (több sorrend kipróbálása) háttérszálon – tiszta függvény, nem nyúl a HA-hoz
         ex = getattr(self.hass, "async_add_executor_job", None)
         tervek = {t.azon: t for t in (await ex(fn) if ex is not None else fn())}
@@ -420,14 +464,25 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
             i["vezerles"] = self.vezerles.get(sid, False)
             if i["tipus"] == "akku":
                 d = self.eszkozok()[sid].data
-                i["akku_mod"], i["akku_miert"] = akku_mod(arak, most, i["soc"], float(d.get(CONF_MIN_SOC) or 0),
-                                                          terv, tobblet_kw)
+                min_soc = float(d.get(CONF_MIN_SOC) or 0)
+                i["akku_mod"], i["akku_miert"] = akku_mod(arak, most, i["soc"], min_soc, terv, tobblet_kw)
+                # 0.8.0: gazdaságos merítés – ha ismert a töltöttség és a kapacitás (a töltés, a minimum és a mostani
+                # többlet elsőbbsége marad)
+                if (i["akku_mod"] != "toltes" and i["soc"] is not None and i["soc"] > min_soc and tobblet_kw <= 0
+                        and d.get(CONF_KAPACITAS) and arak):
+                    i["akku_mod"], i["akku_miert"] = EL.akku_dontes(
+                        {p.tol: p.ar for p in arak if p.ar is not None}, most, soc=i["soc"], min_soc=min_soc,
+                        kapacitas_kwh=float(d[CONF_KAPACITAS]), alap=alap_q, alap_kw=alap_kw, tobblet=elore_t,
+                        tobblet_ar=None if tobblet_ar is None else float(tobblet_ar),
+                        hatasfok=float(d.get(CONF_KORHATASFOK) or 90) / 100, kopas_ft=float(d.get(CONF_KOPAS, 20) or 0))
             ki[sid] = i
         self._ment()
         diag = {"elavult": sorted(self._elavult), "vak": vak, "tuske": tuske, "tulterheles": tulterheles,
                 "terheles_arany": round(arany, 3), "van_ar": bool(arak),
                 "sikertelen": sorted(ki[s]["nev"] for s in self._sikertelen if s in ki),
-                "kapcsolasi_hiba": {ki[s]["nev"]: h for s, h in self._hibak.items() if s in ki}, "optimalizalas": opt}
+                "kapcsolasi_hiba": {ki[s]["nev"]: h for s, h in self._hibak.items() if s in ki}, "optimalizalas": opt,
+                "alap_profil": dict(sorted(self._profil.items())) or None,
+                "pv_tobblet_kwh_24h": round(sum(v for q, v in elore_t.items() if q < t0 + timedelta(hours=24)) * 0.25, 2)}
         diag["allapot"] = ("hiba" if vak or tulterheles or diag["kapcsolasi_hiba"]
                            else "figyelmeztetes" if diag["elavult"] or diag["sikertelen"] or tuske or not arak else "rendben")
         return {"most": most, "forras": forras, "diag": diag, "korlat_kw": korlat, "haz_kw": haz_kw, "tobblet_kw": tobblet_kw,

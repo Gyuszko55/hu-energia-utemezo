@@ -6,12 +6,14 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import datetime, timedelta
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.core import Event, HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 
@@ -49,6 +51,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: UtemezoEntry) -> bool:
     # 0.5.1: a korábbi futások visszatöltése a háttérben (a recorder addigra fut; indításkor a HA elindulása után)
     entry.async_on_unload(inditaskor(hass, lambda: entry.async_create_background_task(
         hass, koord.visszatolt(), "ütemező futásnapló visszatöltése")))
+    # 0.8.0: napszakos fogyasztási profil – induláskor és 6 óránként, a háttérben
+    entry.async_on_unload(inditaskor(hass, lambda: entry.async_create_background_task(
+        hass, koord.profil_frissit(), "ütemező fogyasztási profil")))
+
+    async def _profil(_most: datetime) -> None:
+        await koord.profil_frissit()
+
+    entry.async_on_unload(async_track_time_interval(hass, _profil, timedelta(hours=6)))
     return True
 
 

@@ -56,6 +56,7 @@ class Terv:
     hiany_kwh: float = 0.0
     atlag_ar: float | None = None
     kw_negyed: list[float] = field(default_factory=list)  # a negyedórák teljesítménye (a korlát miatt kevesebb is lehet)
+    nap_kwh: float = 0.0  # 0.8.0: ennyi jut rá a várható (előre jelzett) napelem-többletből
 
     @property
     def kezdes(self) -> datetime | None:
@@ -92,7 +93,8 @@ def tervez(arak: list[Ar], most: datetime, eszkozok: list[Eszkoz], *, korlat_kw:
            tobblet_ar: float | None = None, foglalas: dict[datetime, float] | None = None,
            fazis_korlat_kw: float | None = None, most_fazis_kw: list[float] | None = None,
            foglalas_f: dict[datetime, list[float]] | None = None, vetel_kw: float | None = None,
-           optimalizal: bool = True, info: dict | None = None) -> list[Terv]:
+           optimalizal: bool = True, info: dict | None = None, alap_q: dict[datetime, float] | None = None,
+           elore: dict[datetime, float] | None = None) -> list[Terv]:
     """Minden eszköz terve. korlat_kw: a kismegszakító-határ (kW) – a jövő negyedóráiban alap_kw, a mostaniban a mért
     házfogyasztás foglalja. A most mért többlet a mostani negyedórát olcsóbbá teszi (a többlet értéke az átvételi ár).
     foglalas: negyedóránként már lekötött teljesítmény (a futó, nem megszakítható gép a futása végéig).
@@ -111,7 +113,10 @@ def tervez(arak: list[Ar], most: datetime, eszkozok: list[Eszkoz], *, korlat_kw:
     hátralévő negyedórák és a szükségesek különbsége) szerint kapják a negyedórákat. optimalizal: több sorrendet is
     kipróbál (határidő szerint, a nem megszakíthatók előre, a nagyobb igény előre, kevés eszköznél minden sorrendet), és
     azt választja, amelyben fontossági szintenként a legkevesebb energia marad ki, azon belül a legolcsóbb. Az Azonnal és
-    a nemrég bekapcsolt eszköz mindig elöl marad. info: ide írja az összevetést (moho_ft, ft, megtakaritas_ft, proba)."""
+    a nemrég bekapcsolt eszköz mindig elöl marad. info: ide írja az összevetést (moho_ft, ft, megtakaritas_ft, proba).
+    0.8.0 – alap_q: negyedóránkénti alapterhelés (a fogyasztási profilból; ahol nincs, alap_kw). elore: a jövő
+    negyedóráinak várható napelem-többlete (kW): amennyit ebből egy eszköz fedez, az az átvételi áron (tobblet_ar, ha
+    nincs: 0) „kerül”, így a töltés és a bojler a várhatóan napos negyedórákra kerül; az eszközök sorban osztoznak rajta."""
     t0 = negyed_kezdete(most)
     ar: dict[datetime, float] = {p.tol: p.ar for p in arak if p.ar is not None and p.tol >= t0}
     # A mostani negyedóra: a görbe az aktuálisat a kezdetével adja; ha a görbe a mostani negyed előtt kezdődött, az is jó.
@@ -124,7 +129,7 @@ def tervez(arak: list[Ar], most: datetime, eszkozok: list[Eszkoz], *, korlat_kw:
         if korlat_kw is None:
             return math.inf
         if t not in szabad:
-            foglalt = most_haz_kw if t == t0 and most_haz_kw is not None else alap_kw
+            foglalt = most_haz_kw if t == t0 and most_haz_kw is not None else (alap_q or {}).get(t, alap_kw)
             szabad[t] = korlat_kw - foglalt - (foglalas or {}).get(t, 0.0)
         return szabad[t]
 
@@ -134,7 +139,7 @@ def tervez(arak: list[Ar], most: datetime, eszkozok: list[Eszkoz], *, korlat_kw:
         if fazis_korlat_kw is None:
             return None
         if t not in szabad_f:
-            mert = most_fazis_kw if t == t0 and most_fazis_kw is not None else [alap_kw / 3] * 3
+            mert = most_fazis_kw if t == t0 and most_fazis_kw is not None else [(alap_q or {}).get(t, alap_kw) / 3] * 3
             fog = (foglalas_f or {}).get(t, [0.0, 0.0, 0.0])
             szabad_f[t] = [fazis_korlat_kw - mert[i] - fog[i] for i in range(3)]
         return szabad_f[t]
@@ -160,6 +165,7 @@ def tervez(arak: list[Ar], most: datetime, eszkozok: list[Eszkoz], *, korlat_kw:
         szabad.clear()
         szabad_f.clear()
         tobblet_maradt = max(tobblet_kw, 0.0)
+        elore_maradt = {q: v for q, v in (elore or {}).items() if q > t0 and v > 0}
         ki: list[Terv] = []
         for e in rend:
             terv = Terv(e.azon)
@@ -204,6 +210,12 @@ def tervez(arak: list[Ar], most: datetime, eszkozok: list[Eszkoz], *, korlat_kw:
             if ar and t0 in eff and sajat_tobblet > 0 and tobblet_ar is not None and telj(t0) > 0:
                 fedez = min(sajat_tobblet, telj(t0)) / telj(t0)
                 eff[t0] = fedez * tobblet_ar + (1 - fedez) * ar_e[t0]
+            nap: dict[datetime, float] = {}  # 0.8.0: a negyed várható többletéből ennyi kW jutna rá
+            if ar and elore_maradt:
+                for q, v in elore_maradt.items():
+                    if q in eff and v > 0 and (p_ := telj(q)) > 0:
+                        nap[q] = min(v, p_)
+                        eff[q] = nap[q] / p_ * (tobblet_ar or 0.0) + (1 - nap[q] / p_) * ar_e[q]
 
             def gyujt(sorrend: list[datetime]) -> list[datetime]:
                 kell, ki_ = e.igeny_kwh, []
@@ -240,12 +252,16 @@ def tervez(arak: list[Ar], most: datetime, eszkozok: list[Eszkoz], *, korlat_kw:
                 foglal(e, t, p)
                 if t == t0:
                     tobblet_maradt = max(sajat_tobblet - p, 0.0)
+                elif t in nap:
+                    terv.nap_kwh += min(nap[t] * 0.25, q)
+                    elore_maradt[t] = max(elore_maradt[t] - p, 0.0)
             if maradek > 1e-6:
                 terv.hiany_kwh = round(maradek, 3)
                 if not e.azonnal:
                     terv.ok = "nem_fer"
             terv.negyedek = valasztott
             terv.koltseg_ft = round(terv.koltseg_ft, 2)
+            terv.nap_kwh = round(terv.nap_kwh, 3)
             energia = e.igeny_kwh - max(maradek, 0.0)
             terv.atlag_ar = round(terv.koltseg_ft / energia, 3) if energia > 0 else None
             terv.most = bool(valasztott) and valasztott[0] == t0
@@ -437,6 +453,8 @@ def indoklas(terv: Terv, nev: str, hatarido: datetime | None = None, tz: tzinfo 
     megtak = ""
     if terv.most_koltseg_ft is not None and terv.most_koltseg_ft - terv.koltseg_ft >= 1:
         megtak = f", {terv.most_koltseg_ft - terv.koltseg_ft:.0f} Ft-tal olcsóbb, mint most indítva"
+    if terv.nap_kwh >= 0.05:
+        megtak += f"; ebből ~{terv.nap_kwh:.1f} kWh várhatóan napelemről"
     if terv.most:
         return f"{nev}: most – a legolcsóbb negyedórák egyike{hat}, {ft}{megtak}."
     return f"{nev}: vár {ido(terv.kezdes)}-ig – a legolcsóbb negyedórák{hat}, {ft}{megtak}."

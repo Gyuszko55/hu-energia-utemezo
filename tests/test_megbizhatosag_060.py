@@ -12,6 +12,7 @@ pytest.importorskip("homeassistant")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_biztonsag_054 import ES, MOST, MOST_U, St, arak, frissit, koord  # noqa: E402
+from homeassistant.util import dt as dt_util  # noqa: E402
 
 from custom_components.hu_energia_utemezo import diagnostics as D  # noqa: E402
 from custom_components.hu_energia_utemezo.motor.terv import Terv  # noqa: E402
@@ -173,3 +174,27 @@ def test_koordinator_fontossag_es_optimalizalas():
     assert d["diag"]["optimalizalas"]["proba"] >= 2
     d = frissit(k2(fo | {"optimalizalas": False}, es, allapot))
     assert d["diag"]["optimalizalas"]["proba"] == 1 and d["eszkozok"]["b"]["terv"].most
+
+
+# --- 0.8.0: a koordinátor bekötése (előrejelzés, profil, energiatároló) ---
+
+def test_koordinator_pv_elore_es_profil():
+    t0 = MOST.replace(minute=0)
+    pv = {"detailedForecast": [{"period_start": (t0 + timedelta(hours=2)).isoformat(), "pv_estimate": 4.0}]}
+    fo = {"pv_elorejelzes": "sensor.pv", "pv_szorzo": 100, "alap_kw": 0.5}
+    allapot = {"sensor.ar": arak(), "sensor.pv": St("1", **pv)}
+    k = k2(fo, {"x": ES | {"hatarido": "20:00:00"}}, allapot)
+    d = frissit(k)
+    assert d["diag"]["pv_tobblet_kwh_24h"] == 3.5  # (4 − 0,5) kW × 1 óra
+    assert d["eszkozok"]["x"]["terv"].kezdes == dt_util.as_utc(t0 + timedelta(hours=2))
+    k._profil = {h: 3.9 for h in range(24)}  # a profil szerint a ház szinte mindent elvisz: 0,1 kW × 1 óra marad
+    d = frissit(k)
+    assert d["diag"]["pv_tobblet_kwh_24h"] == 0.1 and d["diag"]["alap_profil"][0] == 3.9
+
+
+def test_koordinator_akku_gazdasagos():
+    es = {"tipus": "akku", "teljesitmeny_kw": 3.0, "soc_entitas": "sensor.soc", "kapacitas_kwh": 10, "cel_soc": 80,
+          "min_soc": 10, "hatarido": "20:00:00", "kopas_ft": 20}
+    allapot = {"sensor.ar": arak(), "sensor.soc": St(80)}  # mindenhol 50 Ft: 50 < 50/0,9 + 20 → nem éri meg
+    d = frissit(k2({}, {"a": es}, allapot))
+    assert d["eszkozok"]["a"]["akku_mod"] == "tartas" and "nem éri meg" in d["eszkozok"]["a"]["akku_miert"]

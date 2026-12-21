@@ -1,7 +1,7 @@
 """Energia-ütemező – állandók."""
 
 DOMAIN = "hu_energia_utemezo"
-VERZIO = "0.7.0"
+VERZIO = "0.8.0"
 ESZKOZ = "eszkoz"  # alárendelt bejegyzés: egy ütemezett eszköz (autótöltő, házi akku, átidőzíthető fogyasztó)
 PLATFORMS = ["sensor", "binary_sensor", "switch"]
 FRISSITES_MP = 60
@@ -20,6 +20,12 @@ CONF_HAZ_I = ("haz_i1", "haz_i2", "haz_i3")  # 0.6.0: fázisonkénti áram (A) �
 CONF_TARTALEK = "tartalek_szazalek"  # 0.6.0: biztonsági tartalék a korlátból (%)
 CONF_OPTIMALIZAL = "optimalizalas"  # 0.7.0: több sorrend kipróbálása (közös optimalizálás)
 CONF_FONTOSSAG = "fontossag"  # 0.7.0: eszköz fontossága 1–5 (1 a legfontosabb)
+CONF_PV_ELORE = "pv_elorejelzes"  # 0.8.0: napelem-termelés előrejelző szenzor (Solcast, Open-Meteo Solar Forecast…)
+CONF_PV_SZORZO = "pv_szorzo"  # 0.8.0: az előrejelzés ennyi %-ával számol (óvatosság)
+CONF_PROFIL = "alap_profil"  # 0.8.0: napszakos alapterhelés a házmérő előzményéből
+CONF_KOPAS = "kopas_ft"  # 0.8.0, energiatároló: kopás Ft/kWh (merítésenként)
+CONF_KORHATASFOK = "kor_hatasfok"  # 0.8.0, energiatároló: töltés + merítés hatásfoka (%)
+PROFIL_NAP = 14  # ennyi nap óránkénti statisztikájából
 TUSKE_ARANY = 1.2  # 0.6.0: egyperces túllépést eddig tűr (a kismegszakító hőkioldója ennél jóval lassabb)
 
 CONF_TIPUS = "tipus"  # auto | akku | fogyaszto

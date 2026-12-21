@@ -18,7 +18,7 @@ from .const import (
     CONF_ALAP_KW, CONF_AMPER, CONF_ARGORBE, CONF_CEL_SOC, CONF_DARABOLHATO, CONF_FAZIS, CONF_HATARIDO, CONF_HAZ,
     CONF_ARAM, CONF_KAPACITAS, CONF_KAPCSOLO, CONF_MERES, CONF_KW, CONF_KWH, CONF_MIN_SOC, CONF_SOC, CONF_TIPUS, CONF_TOBBLET, DOMAIN, ESZKOZ,
     CONF_HOMERO, CONF_LITER, CONF_CEL_C, CONF_HISZT, CONF_LEGIO, CONF_LEGIO_C, CONF_COP,
-    CONF_ESZK_FAZIS, CONF_HAZ_L, CONF_KOMFORT_C, CONF_VETEL, ESZK_FAZIS, TIPUSOK, CONF_ELAVULT, ELAVULT_PERC, CONF_HAZ_I, CONF_TARTALEK, CONF_OPTIMALIZAL, CONF_FONTOSSAG,
+    CONF_ESZK_FAZIS, CONF_HAZ_L, CONF_KOMFORT_C, CONF_VETEL, ESZK_FAZIS, TIPUSOK, CONF_ELAVULT, ELAVULT_PERC, CONF_HAZ_I, CONF_TARTALEK, CONF_OPTIMALIZAL, CONF_FONTOSSAG, CONF_PV_ELORE, CONF_PV_SZORZO, CONF_PROFIL, CONF_KOPAS, CONF_KORHATASFOK,
 )
 
 
@@ -47,6 +47,9 @@ def _fo_sema(r: dict[str, Any]) -> vol.Schema:
         vol.Required(CONF_TARTALEK, default=r.get(CONF_TARTALEK, 0)): _szam(0, 30, 1, "%"),
         vol.Required(CONF_ELAVULT, default=r.get(CONF_ELAVULT, ELAVULT_PERC)): _szam(0, 120, 1, "perc"),
         vol.Required(CONF_OPTIMALIZAL, default=r.get(CONF_OPTIMALIZAL, True)): BooleanSelector(),
+        vol.Required(CONF_PROFIL, default=r.get(CONF_PROFIL, True)): BooleanSelector(),
+        _opc(CONF_PV_ELORE, r): EntitySelector(EntitySelectorConfig(domain="sensor")),
+        vol.Required(CONF_PV_SZORZO, default=r.get(CONF_PV_SZORZO, 80)): _szam(10, 100, 5, "%"),
     })
 
 
@@ -79,7 +82,7 @@ class UtemezoOptions(OptionsFlow):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
             # a kitörölt választható mező az opciókban üresen marad: a data-beli régit is felülírja
-            return self.async_create_entry(data={CONF_TOBBLET: "", CONF_HAZ: "", CONF_VETEL: "", **dict.fromkeys(CONF_HAZ_L, ""), **dict.fromkeys(CONF_HAZ_I, "")}
+            return self.async_create_entry(data={CONF_TOBBLET: "", CONF_HAZ: "", CONF_VETEL: "", **dict.fromkeys(CONF_HAZ_L, ""), **dict.fromkeys(CONF_HAZ_I, ""), CONF_PV_ELORE: ""}
                                            | _tisztit(user_input))
         r = {**self.config_entry.data, **self.config_entry.options}
         return self.async_show_form(step_id="init", data_schema=_fo_sema(r))
@@ -174,6 +177,8 @@ class EszkozFlow(ConfigSubentryFlow):
             mezok[_opc(CONF_KOMFORT_C, r)] = _szam(20, 70, 1, "°C")
         if t == "akku":
             mezok[vol.Optional(CONF_MIN_SOC, default=r.get(CONF_MIN_SOC, 10))] = _szam(0, 90, 5, "%")
+            mezok[vol.Optional(CONF_KORHATASFOK, default=r.get(CONF_KORHATASFOK, 90))] = _szam(50, 100, 1, "%")
+            mezok[vol.Optional(CONF_KOPAS, default=r.get(CONF_KOPAS, 20))] = _szam(0, 200, 1, "Ft/kWh")
         mezok[_opc(CONF_KWH, r)] = _szam(0.1, 200, 0.1, "kWh")
         mezok[vol.Optional(CONF_HATARIDO, default=r.get(CONF_HATARIDO, "17:00:00" if t == "bojler" else "07:00:00"))] = TimeSelector()
         mezok[vol.Optional(CONF_DARABOLHATO, default=r.get(CONF_DARABOLHATO, t != "fogyaszto"))] = BooleanSelector()
