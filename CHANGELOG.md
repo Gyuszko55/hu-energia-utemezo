@@ -1,5 +1,10 @@
 # Változásnapló
 
+## 0.5.3 – 2026-12-21
+
+- **Ház és rezsi kártya 1.9.2 – hitel, lízing külön a rezsitől.** A Rezsikövető 2.8.0 hitel/lízing fiókjainak törlesztője nem keveredik a rezsibe: a Számla csempén a rezsi várható összege és fizetendője a törlesztők nélkül, alatta külön sor „Hitel, lízing: … Ft/hó, fizetendő … · esedékesség”. A felugró ablakban három blokk: rezsi, hitel/lízing (havi törlesztő, fizetendő, lejárt), és együtt (a kettő összege). A fiókonkénti listában „havi törlesztő” és „következő törlesztő”. Hitelfiók nélkül a kártya változatlan.
+- A szerződéstípusok között a hitel/lízing és a közös költség magyar nevével jelenik meg.
+
 ## 0.5.2 – 2026-12-19
 
 - **Javítás:** a 0.5.1 a Home Assistant indulásakor nem töltötte vissza a korábbi futásokat („Task was destroyed but it is pending”, „is not the running loop”): az indulást figyelő függvény háttérszálon futott. Most az eseményhurokban indul; a visszatöltés az első indításkor lefut.
