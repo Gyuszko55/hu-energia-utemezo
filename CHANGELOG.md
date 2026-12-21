@@ -1,5 +1,13 @@
 # Változásnapló
 
+## 0.8.0 – 2026-12-22
+
+Napelemes és energiatárolós intelligencia – az ütemterv harmadik szakasza.
+
+- **Fogyasztási profil** (új beállítás, alapból be): a házmérő elmúlt 14 napjának óránkénti statisztikájából napszakonként számolja a ház alapterhelését (óránként a felső negyedes érték: a korlát szempontjából óvatos). A jövő negyedóráiban ezzel foglal az állandó alapterhelés helyett; ahol nincs elég adat (legalább 3 nap), marad az állandó. Induláskor és 6 óránként frissül, a háttérben. Az Állapot szenzor `alap_profil` jellemzője mutatja.
+- **Napelem-előrejelzés** (új, nem kötelező mező): Solcast (`detailedForecast`), Open-Meteo Solar Forecast / Forecast.Solar (`watts`) vagy általános `forecast` görbe. A várható többlet (termelés × óvatossági szorzó, alap 80 % − alapterhelés) a jövő negyedóráiban az átvételi áron számít, az eszközök sorban osztoznak rajta – a töltés, a bojler és az energiatároló töltése a várhatóan napos negyedórákra kerül (önfogyasztás). A Miért-sor írja: „ebből ~X kWh várhatóan napelemről”; az Állapot szenzor `pv_tobblet_kwh_24h` jellemzője a következő 24 óra várható többletét.
+- **Gazdaságos energiatároló:** új eszközmezők *Körhatásfok* (alap 90 %) és *Kopás* (Ft/kWh, alap 20). Ismert töltöttségnél és kapacitásnál csak akkor merít, ha a mostani ár drágább, mint a legolcsóbb visszatöltés (a következő 24 óra legolcsóbb negyede, vagy a várható napelem-többlet az átvételi áron) ÷ körhatásfok + kopás; ha a tárolt energia nem elég minden drága negyedre, a legdrágábbakra tartogatja (a ház alapterhelése szerint). A hálózati töltés, a minimum-töltöttség és a mostani többlet elsőbbsége változatlan.
+
 ## 0.7.0 – 2026-12-22
 
 Fejlettebb optimalizálás – az ütemterv második szakasza.

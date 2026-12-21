@@ -18,6 +18,8 @@ Megtervezi, mikor töltsön az elektromos autó, mikor töltsön vagy merítsen 
 
 Sorrend minden percben: védelmi korlát → felhasználói kényszer (Azonnal, határidő) → napelem-többlet → legolcsóbb negyedórák → vár. A határidő mindig előbbre való, mint a megtakarítás.
 
+**Előrejelzések (0.8.0):** a jövő negyedóráiban a ház alapterhelését a **fogyasztási profilból** veszi (a házmérő elmúlt 14 napja, óránként a felső negyedes érték – a korlát szempontjából óvatos), ahol nincs adat, az állandóból. Megadott **napelem-előrejelzésnél** a várható többletet (termelés × óvatosság − alapterhelés) a jövő negyedóráira is számolja: amennyit egy eszköz ebből fedez, az az átvételi áron kerül, így a töltés, a bojler és az energiatároló töltése a várhatóan napos negyedórákra kerül (a Miért-sor írja, mennyi jön várhatóan a napból). Az **energiatároló** csak akkor merít, ha a mostani ár drágább, mint a legolcsóbb visszatöltés (a következő 24 órában, vagy a várható napelem-többlet) a körhatásfokkal és a kopással; ha a tárolt energia kevés, a legdrágább negyedórákra tartogatja.
+
 **Közös optimalizálás (0.7.0):** az eszközök a **fontosság** (1–5, eszközönként állítható), azon belül a **sürgősség** (mennyi tartalék negyedóra van a határidőig) szerint kapják a negyedórákat. Bekapcsolt *Közös optimalizálás* mellett (alap) több sorrendet is kipróbál – határidő szerint, a nem megszakíthatókat előre, a nagyobb igényt előre, kevés eszköznél minden sorrendet, utána szomszédos cserékkel javít –, és azt választja, amelyben fontossági szintenként a legkevesebb igény marad ki, azon belül a legolcsóbb. Az összevetést (mohó és választott költség, megtakarítás, kimaradó kWh) az *Állapot* szenzor `optimalizalas` jellemzője mutatja. A tervezés háttérszálon fut.
 
 ## Eszköztípusok
@@ -60,6 +62,8 @@ Kézzel: a `custom_components/hu_energia_utemezo` mappát másold a Home Assista
 | Alapterhelés | amit a ház a jövőbeli negyedórákban átlagosan fogyaszt (kW) |
 | Árammérők | (0.6.0, nem kötelező) fázisonként az áram (A); a kismegszakító áramot figyel, ezért pontosabb a teljesítménynél. Három fázisnál mind a három kell |
 | Biztonsági tartalék | (0.6.0) ennyi százalékkal kisebb korláttal számol |
+| Fogyasztási profil | (0.8.0, alap be) a házmérő elmúlt 14 napjából napszakonként számolja az alapterhelést |
+| Napelem-előrejelzés | (0.8.0, nem kötelező) Solcast, Open-Meteo Solar Forecast vagy hasonló szenzor; mellette az óvatossági szorzó (alap 80 %) |
 | Mérő elavulási ideje | (0.5.4, alap 10 perc) ha a ház-, fázis-, többlet- vagy vételmérő ennyi ideje nem jelentett, elavultnak veszi; 0 = nem vizsgálja |
 
 **Eszközök** (alfiók, *Eszköz hozzáadása*): név, típus (autótöltő / energiatároló / átidőzíthető fogyasztó), teljesítmény, igény (kWh vagy töltöttség-szenzor + cél), határidő, megszakítható-e, és a kapcsoló, amit majd vezérel.

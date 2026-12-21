@@ -21,7 +21,10 @@
           "haz_i2": "L2 current",
           "haz_i3": "L3 current",
           "tartalek_szazalek": "Safety margin",
-          "optimalizalas": "Joint optimisation"
+          "optimalizalas": "Joint optimisation",
+          "alap_profil": "Consumption profile",
+          "pv_elorejelzes": "Solar forecast",
+          "pv_szorzo": "Forecast caution"
         },
         "data_description": {
           "argorbe": "The electricity account's price curve sensor (Rezsikövető 2.6.0+).",
@@ -34,7 +37,10 @@
           "elavult_perc": "If the house, phase, surplus or grid meter has not reported for this many minutes, it is treated as stale (e.g. disconnected). With a limit set, no new device is started meanwhile. 0 = off.",
           "haz_i1": "Optional current sensor (A). The breaker trips on current: if set, the phase (single-phase: house) load is taken from it. Three-phase needs all three.",
           "tartalek_szazalek": "Plans with a limit this much lower (e.g. 10 % → 28.8 A instead of 32 A).",
-          "optimalizalas": "Tries several orders and picks the one with the least unmet demand, then the cheapest. Off: greedy order by importance and urgency."
+          "optimalizalas": "Tries several orders and picks the one with the least unmet demand, then the cheapest. Off: greedy order by importance and urgency.",
+          "alap_profil": "Base load per hour of day from the last 14 days of the house meter (upper-quartile value); the constant above where data is missing.",
+          "pv_elorejelzes": "Optional: PV forecast sensor (Solcast, Open-Meteo Solar Forecast or similar, with an hourly/half-hourly curve in its attributes). Charging, the boiler and battery charging go to the expected sunny quarters.",
+          "pv_szorzo": "Uses this percentage of the forecast production (forecasts often overestimate)."
         }
       }
     }
@@ -59,7 +65,10 @@
           "haz_i2": "L2 current",
           "haz_i3": "L3 current",
           "tartalek_szazalek": "Safety margin",
-          "optimalizalas": "Joint optimisation"
+          "optimalizalas": "Joint optimisation",
+          "alap_profil": "Consumption profile",
+          "pv_elorejelzes": "Solar forecast",
+          "pv_szorzo": "Forecast caution"
         },
         "data_description": {
           "vetel": "With solar: the power drawn from the grid now. Used to tell how much of a running device the sun covers when the surplus is zero, so it does not toggle.",
@@ -67,7 +76,10 @@
           "elavult_perc": "If the house, phase, surplus or grid meter has not reported for this many minutes, it is treated as stale (e.g. disconnected). With a limit set, no new device is started meanwhile. 0 = off.",
           "haz_i1": "Optional current sensor (A). The breaker trips on current: if set, the phase (single-phase: house) load is taken from it. Three-phase needs all three.",
           "tartalek_szazalek": "Plans with a limit this much lower (e.g. 10 % → 28.8 A instead of 32 A).",
-          "optimalizalas": "Tries several orders and picks the one with the least unmet demand, then the cheapest. Off: greedy order by importance and urgency."
+          "optimalizalas": "Tries several orders and picks the one with the least unmet demand, then the cheapest. Off: greedy order by importance and urgency.",
+          "alap_profil": "Base load per hour of day from the last 14 days of the house meter (upper-quartile value); the constant above where data is missing.",
+          "pv_elorejelzes": "Optional: PV forecast sensor (Solcast, Open-Meteo Solar Forecast or similar, with an hourly/half-hourly curve in its attributes). Charging, the boiler and battery charging go to the expected sunny quarters.",
+          "pv_szorzo": "Uses this percentage of the forecast production (forecasts often overestimate)."
         }
       }
     }
@@ -112,7 +124,9 @@
             "komfort_c": "Comfort minimum",
             "eszkoz_fazis": "Phase",
             "teljesitmeny_szenzor": "Power sensor (optional)",
-            "fontossag": "Importance"
+            "fontossag": "Importance",
+            "kor_hatasfok": "Round-trip efficiency",
+            "kopas_ft": "Wear cost"
           },
           "data_description": {
             "teljesitmeny_kw": "Power drawn from the grid while running.",
@@ -126,7 +140,9 @@
             "komfort_c": "If the water cools below this, it heats right away up to it regardless of price; empty: off.",
             "eszkoz_fazis": "Which phase it is on (for the per-phase limit).",
             "teljesitmeny_szenzor": "The device's measured power (W or kW), e.g. from a smart plug. Used to see that it is running – also when not started by the scheduler – and to count its consumption. Without it, the switch state and the rated power are used.",
-            "fontossag": "1 = most important, 5 = least. When not everything fits, the more important device gets quarters first; equal importance: the more urgent."
+            "fontossag": "1 = most important, 5 = least. When not everything fits, the more important device gets quarters first; equal importance: the more urgent.",
+            "kor_hatasfok": "Charge + discharge efficiency (typically 85–95 %).",
+            "kopas_ft": "Battery wear per discharged kWh (price ÷ lifetime kWh; typically 15–60 HUF). Discharges only when electricity costs more than recharging with losses and wear."
           }
         }
       },

@@ -21,7 +21,10 @@
           "haz_i2": "L2 fázis árama",
           "haz_i3": "L3 fázis árama",
           "tartalek_szazalek": "Biztonsági tartalék",
-          "optimalizalas": "Közös optimalizálás"
+          "optimalizalas": "Közös optimalizálás",
+          "alap_profil": "Fogyasztási profil",
+          "pv_elorejelzes": "Napelem-előrejelzés",
+          "pv_szorzo": "Előrejelzés óvatossága"
         },
         "data_description": {
           "argorbe": "A villanyfiók Árgörbe szenzora (Rezsikövető 2.6.0+).",
@@ -34,7 +37,10 @@
           "elavult_perc": "Ha a ház-, fázis-, többlet- vagy vételmérő ennyi perce nem jelentett, elavultnak veszi (pl. leszakadt). Korlátnál ilyenkor új eszközt nem indít. 0 = nem vizsgálja.",
           "haz_i1": "Nem kötelező árammérő (A). A kismegszakító áramot figyel: ha megadod, a fázis (egy fázisnál a ház) terhelését ebből veszi. Három fázisnál mind a három kell.",
           "tartalek_szazalek": "Ennyivel kisebb korláttal számol (pl. 10 % → 32 A helyett 28,8 A).",
-          "optimalizalas": "Több sorrendet is kipróbál, és azt választja, amelyben a legkevesebb igény marad ki, azon belül a legolcsóbb. Kikapcsolva fontosság és sürgősség szerinti sorrend (mohó)."
+          "optimalizalas": "Több sorrendet is kipróbál, és azt választja, amelyben a legkevesebb igény marad ki, azon belül a legolcsóbb. Kikapcsolva fontosság és sürgősség szerinti sorrend (mohó).",
+          "alap_profil": "A házmérő elmúlt 14 napjából napszakonként számolja az alapterhelést (óránként a felső negyedes értéket); ahol nincs elég adat, a fenti állandót.",
+          "pv_elorejelzes": "Nem kötelező: termelés-előrejelző szenzor (Solcast, Open-Meteo Solar Forecast vagy hasonló, a jellemzőiben órás/félórás görbével). Ebből a várhatóan napos negyedórákra teszi a töltést, a bojlert és az energiatároló töltését.",
+          "pv_szorzo": "Az előrejelzett termelés ennyi százalékával számol (az előrejelzés gyakran túlbecsül)."
         }
       }
     }
@@ -59,7 +65,10 @@
           "haz_i2": "L2 fázis árama",
           "haz_i3": "L3 fázis árama",
           "tartalek_szazalek": "Biztonsági tartalék",
-          "optimalizalas": "Közös optimalizálás"
+          "optimalizalas": "Közös optimalizálás",
+          "alap_profil": "Fogyasztási profil",
+          "pv_elorejelzes": "Napelem-előrejelzés",
+          "pv_szorzo": "Előrejelzés óvatossága"
         },
         "data_description": {
           "vetel": "Ha napelemes vagy: a hálózatból most vett teljesítmény. Ebből tudja, mennyit fedez a nap a menő eszközből, ha a többlet nulla – így nem kapcsol ki-be.",
@@ -67,7 +76,10 @@
           "elavult_perc": "Ha a ház-, fázis-, többlet- vagy vételmérő ennyi perce nem jelentett, elavultnak veszi (pl. leszakadt). Korlátnál ilyenkor új eszközt nem indít. 0 = nem vizsgálja.",
           "haz_i1": "Nem kötelező árammérő (A). A kismegszakító áramot figyel: ha megadod, a fázis (egy fázisnál a ház) terhelését ebből veszi. Három fázisnál mind a három kell.",
           "tartalek_szazalek": "Ennyivel kisebb korláttal számol (pl. 10 % → 32 A helyett 28,8 A).",
-          "optimalizalas": "Több sorrendet is kipróbál, és azt választja, amelyben a legkevesebb igény marad ki, azon belül a legolcsóbb. Kikapcsolva fontosság és sürgősség szerinti sorrend (mohó)."
+          "optimalizalas": "Több sorrendet is kipróbál, és azt választja, amelyben a legkevesebb igény marad ki, azon belül a legolcsóbb. Kikapcsolva fontosság és sürgősség szerinti sorrend (mohó).",
+          "alap_profil": "A házmérő elmúlt 14 napjából napszakonként számolja az alapterhelést (óránként a felső negyedes értéket); ahol nincs elég adat, a fenti állandót.",
+          "pv_elorejelzes": "Nem kötelező: termelés-előrejelző szenzor (Solcast, Open-Meteo Solar Forecast vagy hasonló, a jellemzőiben órás/félórás görbével). Ebből a várhatóan napos negyedórákra teszi a töltést, a bojlert és az energiatároló töltését.",
+          "pv_szorzo": "Az előrejelzett termelés ennyi százalékával számol (az előrejelzés gyakran túlbecsül)."
         }
       }
     }
@@ -112,7 +124,9 @@
             "komfort_c": "Komfort-alsóhatár",
             "eszkoz_fazis": "Fázis",
             "teljesitmeny_szenzor": "Teljesítmény-szenzor (nem kötelező)",
-            "fontossag": "Fontosság"
+            "fontossag": "Fontosság",
+            "kor_hatasfok": "Körhatásfok",
+            "kopas_ft": "Kopás"
           },
           "data_description": {
             "teljesitmeny_kw": "Amennyit menet közben a hálózatból vesz.",
@@ -126,7 +140,9 @@
             "komfort_c": "Ha a víz ez alá hűl, az ártól függetlenül azonnal fűt eddig; üresen: nincs.",
             "eszkoz_fazis": "Melyik fázison van (a fázisonkénti korláthoz).",
             "teljesitmeny_szenzor": "Az eszköz mért teljesítménye (W vagy kW), pl. az okos konnektoré. Ebből látja, hogy a gép megy – akkor is, ha nem az ütemező indította –, és ebből számolja a fogyasztását. Nélküle a kapcsoló állapotából és a névleges teljesítményből becsül.",
-            "fontossag": "1 = a legfontosabb, 5 = a legkevésbé. Ha nem fér el minden, a fontosabb kapja előbb a negyedórákat; azonos fontosságnál a sürgősebb."
+            "fontossag": "1 = a legfontosabb, 5 = a legkevésbé. Ha nem fér el minden, a fontosabb kapja előbb a negyedórákat; azonos fontosságnál a sürgősebb.",
+            "kor_hatasfok": "Töltés + merítés együttes hatásfoka (tipikusan 85–95 %).",
+            "kopas_ft": "A merítés kopási költsége kWh-nként (az akku ára ÷ élettartam alatti kWh; tipikusan 15–60 Ft). Csak akkor merít, ha az áram drágább, mint a visszatöltés a veszteséggel és a kopással."
           }
         }
       },
