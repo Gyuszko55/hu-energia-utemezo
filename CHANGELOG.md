@@ -1,5 +1,16 @@
 # Változásnapló
 
+## 0.7.0 – 2026-12-22
+
+Fejlettebb optimalizálás – az ütemterv második szakasza.
+
+- **Fontosság:** új eszközmező (1–5, alap 3; 1 a legfontosabb). Ha nem fér el minden, a fontosabb kapja előbb a negyedórákat; a kevésbé fontos megtakarítása kedvéért sem marad ki a fontosabb igénye.
+- **Sürgősség:** azonos fontosságnál nem a határidő ideje, hanem a tartalék dönt (a határidőig hátralévő negyedórák mínusz a szükségesek): a rövid határidejű, de kevés negyedórát kérő eszköz nem szorítja ki a hosszú töltést.
+- **Közös optimalizálás** (új beállítás, alapból be): több sorrendet is kipróbál – határidő szerint, a nem megszakíthatók előre, a nagyobb igény előre, legfeljebb négy szabad eszköznél minden sorrendet –, aztán szomszédos cserékkel javít (összesen legfeljebb 60 tervezés), és azt választja, amelyben fontossági szintenként a legkevesebb igény marad ki, azon belül a legolcsóbb. Tipikus nyereség: a nem megszakítható gép megkapja az olcsó egybefüggő sávot, a töltő a szórt olcsó negyedórákat. Kikapcsolva a mohó sorrend marad. Az Azonnal és a nemrég bekapcsolt eszköz mindig elöl van.
+- **Összevetés:** az Állapot szenzor `optimalizalas` jellemzője: mohó és választott költség, megtakarítás, kimaradó kWh mindkettőnél, a kipróbált sorrendek száma.
+- A tervezés háttérszálon fut (nem lassítja a Home Assistantot).
+- Szimulációs teszt: 10 eszköz, 3 fázis, véletlen árak – a közös terv sosem rosszabb a mohónál, a korlát és a fázisok egyetlen negyedórában sem lépnek túl.
+
 ## 0.6.0 – 2026-12-22
 
 Megbízhatóság – az ütemterv első szakasza.

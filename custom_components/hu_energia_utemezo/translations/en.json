@@ -20,7 +20,8 @@
           "haz_i1": "L1 (or house) current",
           "haz_i2": "L2 current",
           "haz_i3": "L3 current",
-          "tartalek_szazalek": "Safety margin"
+          "tartalek_szazalek": "Safety margin",
+          "optimalizalas": "Joint optimisation"
         },
         "data_description": {
           "argorbe": "The electricity account's price curve sensor (Rezsikövető 2.6.0+).",
@@ -32,7 +33,8 @@
           "haz_l1": "For 3 phases: all three phase meters are needed for the per-phase limit; optional.",
           "elavult_perc": "If the house, phase, surplus or grid meter has not reported for this many minutes, it is treated as stale (e.g. disconnected). With a limit set, no new device is started meanwhile. 0 = off.",
           "haz_i1": "Optional current sensor (A). The breaker trips on current: if set, the phase (single-phase: house) load is taken from it. Three-phase needs all three.",
-          "tartalek_szazalek": "Plans with a limit this much lower (e.g. 10 % → 28.8 A instead of 32 A)."
+          "tartalek_szazalek": "Plans with a limit this much lower (e.g. 10 % → 28.8 A instead of 32 A).",
+          "optimalizalas": "Tries several orders and picks the one with the least unmet demand, then the cheapest. Off: greedy order by importance and urgency."
         }
       }
     }
@@ -56,14 +58,16 @@
           "haz_i1": "L1 (or house) current",
           "haz_i2": "L2 current",
           "haz_i3": "L3 current",
-          "tartalek_szazalek": "Safety margin"
+          "tartalek_szazalek": "Safety margin",
+          "optimalizalas": "Joint optimisation"
         },
         "data_description": {
           "vetel": "With solar: the power drawn from the grid now. Used to tell how much of a running device the sun covers when the surplus is zero, so it does not toggle.",
           "haz_l1": "For 3 phases: all three phase meters are needed for the per-phase limit; optional.",
           "elavult_perc": "If the house, phase, surplus or grid meter has not reported for this many minutes, it is treated as stale (e.g. disconnected). With a limit set, no new device is started meanwhile. 0 = off.",
           "haz_i1": "Optional current sensor (A). The breaker trips on current: if set, the phase (single-phase: house) load is taken from it. Three-phase needs all three.",
-          "tartalek_szazalek": "Plans with a limit this much lower (e.g. 10 % → 28.8 A instead of 32 A)."
+          "tartalek_szazalek": "Plans with a limit this much lower (e.g. 10 % → 28.8 A instead of 32 A).",
+          "optimalizalas": "Tries several orders and picks the one with the least unmet demand, then the cheapest. Off: greedy order by importance and urgency."
         }
       }
     }
@@ -107,7 +111,8 @@
             "aram_entitas": "Charging current (car)",
             "komfort_c": "Comfort minimum",
             "eszkoz_fazis": "Phase",
-            "teljesitmeny_szenzor": "Power sensor (optional)"
+            "teljesitmeny_szenzor": "Power sensor (optional)",
+            "fontossag": "Importance"
           },
           "data_description": {
             "teljesitmeny_kw": "Power drawn from the grid while running.",
@@ -120,7 +125,8 @@
             "kapcsolo": "On/off: switch, input_boolean or button. A charging current entity only if it can be set to 0.",
             "komfort_c": "If the water cools below this, it heats right away up to it regardless of price; empty: off.",
             "eszkoz_fazis": "Which phase it is on (for the per-phase limit).",
-            "teljesitmeny_szenzor": "The device's measured power (W or kW), e.g. from a smart plug. Used to see that it is running – also when not started by the scheduler – and to count its consumption. Without it, the switch state and the rated power are used."
+            "teljesitmeny_szenzor": "The device's measured power (W or kW), e.g. from a smart plug. Used to see that it is running – also when not started by the scheduler – and to count its consumption. Without it, the switch state and the rated power are used.",
+            "fontossag": "1 = most important, 5 = least. When not everything fits, the more important device gets quarters first; equal importance: the more urgent."
           }
         }
       },

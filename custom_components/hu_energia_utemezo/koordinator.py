@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from functools import partial
 import math
 from dataclasses import asdict
 from datetime import datetime, timedelta
@@ -20,7 +21,7 @@ from .const import (
     CONF_KAPACITAS, CONF_KAPCSOLO, CONF_KW, CONF_KWH, CONF_MIN_SOC, CONF_SOC, CONF_TIPUS, CONF_TOBBLET, DOMAIN, ESZKOZ, FRISSITES_MP,
     HATASFOK, CONF_HOMERO, CONF_LITER, CONF_CEL_C, CONF_HISZT, CONF_LEGIO, CONF_LEGIO_C, CONF_COP,
     CONF_ESZK_FAZIS, CONF_HAZ_L, CONF_KOMFORT_C, CONF_MERES, CONF_VETEL, ESZK_FAZIS, CONF_ELAVULT, ELAVULT_PERC,
-    CONF_HAZ_I, CONF_TARTALEK, TUSKE_ARANY,
+    CONF_HAZ_I, CONF_TARTALEK, TUSKE_ARANY, CONF_OPTIMALIZAL, CONF_FONTOSSAG,
 )
 from .motor.terv import (
     NEGYED, Ar, Eszkoz, Terv, akku_mod, bojler_cel, bojler_igeny_kwh, futo_foglalas, igeny_kwh, indoklas, kovetkezo_hatarido,
@@ -358,15 +359,20 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                                darabolhato=bool(d.get(CONF_DARABOLHATO, tipus != "fogyaszto")),
                                azonnal=self.azonnal.get(sid, False) or bool(bojler.get("komfort")),
                                min_kw=MIN_TOLTO_KW if tipus == "auto" else None, most_kell=kell, most_tilos=tilos,
-                               fazis=ESZK_FAZIS.get(d.get(CONF_ESZK_FAZIS)),
+                               fazis=ESZK_FAZIS.get(d.get(CONF_ESZK_FAZIS)), elsobbseg=int(d.get(CONF_FONTOSSAG) or 3),
                                # a mért többletből a saját, most menő eszköz fogyasztása már hiányzik: visszakapja
                                most_megy_kw=self._kw_most.get(sid, float(d.get(CONF_KW) or 0))
                                if a.sajat and self.vezerles.get(sid) else 0.0))
-        tervek = {t.azon: t for t in tervez(arak, most, eszk, korlat_kw=korlat, alap_kw=float(b.get(CONF_ALAP_KW) or 0),
-                                             most_haz_kw=haz_kw, tobblet_kw=tobblet_kw,
-                                             tobblet_ar=None if tobblet_ar is None else float(tobblet_ar),
-                                             foglalas=foglalas, fazis_korlat_kw=fazis_korlat, most_fazis_kw=most_fazis,
-                                             foglalas_f=foglalas_f if fazisos else None, vetel_kw=vetel_kw)}
+        opt: dict[str, Any] = {}
+        fn = partial(tervez, arak, most, eszk, korlat_kw=korlat, alap_kw=float(b.get(CONF_ALAP_KW) or 0),
+                     most_haz_kw=haz_kw, tobblet_kw=tobblet_kw,
+                     tobblet_ar=None if tobblet_ar is None else float(tobblet_ar),
+                     foglalas=foglalas, fazis_korlat_kw=fazis_korlat, most_fazis_kw=most_fazis,
+                     foglalas_f=foglalas_f if fazisos else None, vetel_kw=vetel_kw,
+                     optimalizal=bool(b.get(CONF_OPTIMALIZAL, True)), info=opt)
+        # 0.7.0: a tervezés (több sorrend kipróbálása) háttérszálon – tiszta függvény, nem nyúl a HA-hoz
+        ex = getattr(self.hass, "async_add_executor_job", None)
+        tervek = {t.azon: t for t in (await ex(fn) if ex is not None else fn())}
         ki: dict[str, Any] = {}
         for sid, i in info.items():
             a = self.allapot[sid]
@@ -421,7 +427,7 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
         diag = {"elavult": sorted(self._elavult), "vak": vak, "tuske": tuske, "tulterheles": tulterheles,
                 "terheles_arany": round(arany, 3), "van_ar": bool(arak),
                 "sikertelen": sorted(ki[s]["nev"] for s in self._sikertelen if s in ki),
-                "kapcsolasi_hiba": {ki[s]["nev"]: h for s, h in self._hibak.items() if s in ki}}
+                "kapcsolasi_hiba": {ki[s]["nev"]: h for s, h in self._hibak.items() if s in ki}, "optimalizalas": opt}
         diag["allapot"] = ("hiba" if vak or tulterheles or diag["kapcsolasi_hiba"]
                            else "figyelmeztetes" if diag["elavult"] or diag["sikertelen"] or tuske or not arak else "rendben")
         return {"most": most, "forras": forras, "diag": diag, "korlat_kw": korlat, "haz_kw": haz_kw, "tobblet_kw": tobblet_kw,
