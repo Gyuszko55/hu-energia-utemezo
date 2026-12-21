@@ -160,3 +160,16 @@ def test_diagnosztika():
     d = asyncio.run(D.async_get_config_entry_diagnostics(None, entry))
     assert d["beallitas"] == {"argorbe": "sensor.ar", "amper": 32} and d["eszkozok"] == {"x": {"tipus": "fogyaszto"}}
     assert d["allapot"]["allapot"] == "rendben" and d["terv"] == {"x": 1}
+
+
+# --- 0.7.0: a koordinátor átadja a fontosságot, és az összevetés a diagnosztikába kerül ---
+
+def test_koordinator_fontossag_es_optimalizalas():
+    fo = {"amper": 16, "haz_teljesitmeny": "sensor.haz"}  # 3,68 kW: egyszerre csak egy 3 kW-os fér el
+    es = {"a": NAGY | {"fontossag": 5, "hatarido": "12:15:00"}, "b": NAGY | {"fontossag": 1, "hatarido": "12:15:00"}}
+    allapot = {"sensor.ar": arak(), "sensor.haz": St(0, **W)}
+    d = frissit(k2(fo, es, allapot))
+    assert d["eszkozok"]["b"]["terv"].most and not d["eszkozok"]["a"]["terv"].most
+    assert d["diag"]["optimalizalas"]["proba"] >= 2
+    d = frissit(k2(fo | {"optimalizalas": False}, es, allapot))
+    assert d["diag"]["optimalizalas"]["proba"] == 1 and d["eszkozok"]["b"]["terv"].most

@@ -18,6 +18,8 @@ Megtervezi, mikor töltsön az elektromos autó, mikor töltsön vagy merítsen 
 
 Sorrend minden percben: védelmi korlát → felhasználói kényszer (Azonnal, határidő) → napelem-többlet → legolcsóbb negyedórák → vár. A határidő mindig előbbre való, mint a megtakarítás.
 
+**Közös optimalizálás (0.7.0):** az eszközök a **fontosság** (1–5, eszközönként állítható), azon belül a **sürgősség** (mennyi tartalék negyedóra van a határidőig) szerint kapják a negyedórákat. Bekapcsolt *Közös optimalizálás* mellett (alap) több sorrendet is kipróbál – határidő szerint, a nem megszakíthatókat előre, a nagyobb igényt előre, kevés eszköznél minden sorrendet, utána szomszédos cserékkel javít –, és azt választja, amelyben fontossági szintenként a legkevesebb igény marad ki, azon belül a legolcsóbb. Az összevetést (mohó és választott költség, megtakarítás, kimaradó kWh) az *Állapot* szenzor `optimalizalas` jellemzője mutatja. A tervezés háttérszálon fut.
+
 ## Eszköztípusok
 
 | Típus | Igény | Megjegyzés |

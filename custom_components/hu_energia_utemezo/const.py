@@ -1,7 +1,7 @@
 """Energia-ütemező – állandók."""
 
 DOMAIN = "hu_energia_utemezo"
-VERZIO = "0.6.0"
+VERZIO = "0.7.0"
 ESZKOZ = "eszkoz"  # alárendelt bejegyzés: egy ütemezett eszköz (autótöltő, házi akku, átidőzíthető fogyasztó)
 PLATFORMS = ["sensor", "binary_sensor", "switch"]
 FRISSITES_MP = 60
@@ -18,6 +18,8 @@ CONF_ELAVULT = "elavult_perc"  # 0.5.4: ennél régebben jelentett fő mérőt e
 ELAVULT_PERC = 10
 CONF_HAZ_I = ("haz_i1", "haz_i2", "haz_i3")  # 0.6.0: fázisonkénti áram (A) – a kismegszakító áramot figyel; 1 fázisnál csak az első
 CONF_TARTALEK = "tartalek_szazalek"  # 0.6.0: biztonsági tartalék a korlátból (%)
+CONF_OPTIMALIZAL = "optimalizalas"  # 0.7.0: több sorrend kipróbálása (közös optimalizálás)
+CONF_FONTOSSAG = "fontossag"  # 0.7.0: eszköz fontossága 1–5 (1 a legfontosabb)
 TUSKE_ARANY = 1.2  # 0.6.0: egyperces túllépést eddig tűr (a kismegszakító hőkioldója ennél jóval lassabb)
 
 CONF_TIPUS = "tipus"  # auto | akku | fogyaszto

@@ -20,7 +20,8 @@
           "haz_i1": "L1 (vagy a ház) árama",
           "haz_i2": "L2 fázis árama",
           "haz_i3": "L3 fázis árama",
-          "tartalek_szazalek": "Biztonsági tartalék"
+          "tartalek_szazalek": "Biztonsági tartalék",
+          "optimalizalas": "Közös optimalizálás"
         },
         "data_description": {
           "argorbe": "A villanyfiók Árgörbe szenzora (Rezsikövető 2.6.0+).",
@@ -32,7 +33,8 @@
           "haz_l1": "3 fázisnál: mind a három fázis mérője kell a fázisonkénti korláthoz; üresen hagyható.",
           "elavult_perc": "Ha a ház-, fázis-, többlet- vagy vételmérő ennyi perce nem jelentett, elavultnak veszi (pl. leszakadt). Korlátnál ilyenkor új eszközt nem indít. 0 = nem vizsgálja.",
           "haz_i1": "Nem kötelező árammérő (A). A kismegszakító áramot figyel: ha megadod, a fázis (egy fázisnál a ház) terhelését ebből veszi. Három fázisnál mind a három kell.",
-          "tartalek_szazalek": "Ennyivel kisebb korláttal számol (pl. 10 % → 32 A helyett 28,8 A)."
+          "tartalek_szazalek": "Ennyivel kisebb korláttal számol (pl. 10 % → 32 A helyett 28,8 A).",
+          "optimalizalas": "Több sorrendet is kipróbál, és azt választja, amelyben a legkevesebb igény marad ki, azon belül a legolcsóbb. Kikapcsolva fontosság és sürgősség szerinti sorrend (mohó)."
         }
       }
     }
@@ -56,14 +58,16 @@
           "haz_i1": "L1 (vagy a ház) árama",
           "haz_i2": "L2 fázis árama",
           "haz_i3": "L3 fázis árama",
-          "tartalek_szazalek": "Biztonsági tartalék"
+          "tartalek_szazalek": "Biztonsági tartalék",
+          "optimalizalas": "Közös optimalizálás"
         },
         "data_description": {
           "vetel": "Ha napelemes vagy: a hálózatból most vett teljesítmény. Ebből tudja, mennyit fedez a nap a menő eszközből, ha a többlet nulla – így nem kapcsol ki-be.",
           "haz_l1": "3 fázisnál: mind a három fázis mérője kell a fázisonkénti korláthoz; üresen hagyható.",
           "elavult_perc": "Ha a ház-, fázis-, többlet- vagy vételmérő ennyi perce nem jelentett, elavultnak veszi (pl. leszakadt). Korlátnál ilyenkor új eszközt nem indít. 0 = nem vizsgálja.",
           "haz_i1": "Nem kötelező árammérő (A). A kismegszakító áramot figyel: ha megadod, a fázis (egy fázisnál a ház) terhelését ebből veszi. Három fázisnál mind a három kell.",
-          "tartalek_szazalek": "Ennyivel kisebb korláttal számol (pl. 10 % → 32 A helyett 28,8 A)."
+          "tartalek_szazalek": "Ennyivel kisebb korláttal számol (pl. 10 % → 32 A helyett 28,8 A).",
+          "optimalizalas": "Több sorrendet is kipróbál, és azt választja, amelyben a legkevesebb igény marad ki, azon belül a legolcsóbb. Kikapcsolva fontosság és sürgősség szerinti sorrend (mohó)."
         }
       }
     }
@@ -107,7 +111,8 @@
             "aram_entitas": "Töltőáram (autó)",
             "komfort_c": "Komfort-alsóhatár",
             "eszkoz_fazis": "Fázis",
-            "teljesitmeny_szenzor": "Teljesítmény-szenzor (nem kötelező)"
+            "teljesitmeny_szenzor": "Teljesítmény-szenzor (nem kötelező)",
+            "fontossag": "Fontosság"
           },
           "data_description": {
             "teljesitmeny_kw": "Amennyit menet közben a hálózatból vesz.",
@@ -120,7 +125,8 @@
             "kapcsolo": "Be/ki: kapcsoló, input_boolean vagy nyomógomb. Töltőáram-entitás csak akkor, ha 0-ra is állítható.",
             "komfort_c": "Ha a víz ez alá hűl, az ártól függetlenül azonnal fűt eddig; üresen: nincs.",
             "eszkoz_fazis": "Melyik fázison van (a fázisonkénti korláthoz).",
-            "teljesitmeny_szenzor": "Az eszköz mért teljesítménye (W vagy kW), pl. az okos konnektoré. Ebből látja, hogy a gép megy – akkor is, ha nem az ütemező indította –, és ebből számolja a fogyasztását. Nélküle a kapcsoló állapotából és a névleges teljesítményből becsül."
+            "teljesitmeny_szenzor": "Az eszköz mért teljesítménye (W vagy kW), pl. az okos konnektoré. Ebből látja, hogy a gép megy – akkor is, ha nem az ütemező indította –, és ebből számolja a fogyasztását. Nélküle a kapcsoló állapotából és a névleges teljesítményből becsül.",
+            "fontossag": "1 = a legfontosabb, 5 = a legkevésbé. Ha nem fér el minden, a fontosabb kapja előbb a negyedórákat; azonos fontosságnál a sürgősebb."
           }
         }
       },
