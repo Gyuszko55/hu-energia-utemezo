@@ -43,6 +43,7 @@ def koord(fo, eszkozok, allapotok, vezerles=None):
     k.config_entry = SimpleNamespace(subentries=subs, data={"argorbe": "sensor.ar"} | fo, options={})
     k.allapot, k.azonnal, k.vezerles = {}, {}, vezerles or {sid: False for sid in eszkozok}
     k._kw_most, k._figyelmeztetve, k._sikertelen, k._utolso, k._elavult = {}, set(), set(), None, set()
+    k._hibak = {}
     k.naplo, k._visszatoltve = {}, {}
     k._tar = SimpleNamespace(async_delay_save=lambda *_: None)
     return k

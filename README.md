@@ -56,6 +56,8 @@ Kézzel: a `custom_components/hu_energia_utemezo` mappát másold a Home Assista
 | Ház teljesítménye | (nem kötelező) a fő mérő pillanatnyi teljesítménye (W vagy kW) |
 | Fázisok, amper | a főkapcsoló / kismegszakító – ebből lesz a korlát |
 | Alapterhelés | amit a ház a jövőbeli negyedórákban átlagosan fogyaszt (kW) |
+| Árammérők | (0.6.0, nem kötelező) fázisonként az áram (A); a kismegszakító áramot figyel, ezért pontosabb a teljesítménynél. Három fázisnál mind a három kell |
+| Biztonsági tartalék | (0.6.0) ennyi százalékkal kisebb korláttal számol |
 | Mérő elavulási ideje | (0.5.4, alap 10 perc) ha a ház-, fázis-, többlet- vagy vételmérő ennyi ideje nem jelentett, elavultnak veszi; 0 = nem vizsgálja |
 
 **Eszközök** (alfiók, *Eszköz hozzáadása*): név, típus (autótöltő / energiatároló / átidőzíthető fogyasztó), teljesítmény, igény (kWh vagy töltöttség-szenzor + cél), határidő, megszakítható-e, és a kapcsoló, amit majd vezérel.
@@ -73,6 +75,8 @@ Az integráció egy irányítópult-kártyát is hoz és magától betölt (0.4.
 - Bojlernél a bojler saját termosztátja legyen legalább a legionella-hőfokon (alap 65 °C), különben a ciklus nem éri el, és hetente újrapróbálja.
 - Életvédelmi vagy fagyvédelmi eszközt (hűtő, fagyasztó, keringető szivattyú) ne bízz rá.
 - A szoftveres korlát **nem helyettesíti** a megfelelően méretezett kismegszakítót és villamos védelmet: csak abban segít, hogy az ütemező ne indítson többet, mint ami belefér.
+- **Rövid túlterhelési csúcs (0.6.0):** ha a mért terhelés egy percre a korlát fölé ugrik (legfeljebb 120 %-ra, pl. vízforraló), a saját menő eszköz nem áll le, de ebben a percben újat nem indít. Ha a túlterhelés tovább tart vagy nagyobb, a saját eszközök azonnal visszavesznek.
+- **Állapot szenzor és diagnosztika (0.6.0):** az ütemező *Állapot* szenzora (rendben / figyelmeztetés / hiba) jellemzőiben mutatja az elavult mérőket, a túlterhelést, a sikertelen és hibás kapcsolásokat, a hiányzó árgörbét. Az integráció menüjéből *Diagnosztika letöltése* is van.
 - **Mérőkiesés (0.5.4):** ha korlát van beállítva, és a ház- vagy egy fázismérő nem ad számot, vagy a beállított ideje (alap 10 perc) nem jelentett, az ütemező új eszközt nem indít, amíg a mérés vissza nem jön; ami megy, megy tovább. A Miért-sor és a napló szól róla. Az elavult napelem-többletet nullának veszi. Ismeretlen (`unknown`) vagy elérhetetlen kapcsolóhoz nem nyúl.
 - Ha kézzel kikapcsolod, a határidőig nem kapcsolja vissza.
 - **Ütemezésen kívüli futás (0.5.0):** ha egy eszköz megy, de nem az ütemező indította (kézzel vagy a gép saját időzítőjével), a kártya az ütemezések között mutatja: kezdés, mostani teljesítmény, eddigi fogyasztás és költség, a grafikonon csíkos sávval. Ehhez add meg az eszköz **Teljesítmény-szenzorát** (pl. az okos konnektorét; 20 W fölött működőnek veszi, a 15 percnél rövidebb szünet nem szakítja meg); nélküle a kapcsoló állapotából és a névleges teljesítményből becsül.

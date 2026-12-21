@@ -16,7 +16,11 @@
           "haz_l1": "L1 fázis teljesítménye",
           "haz_l2": "L2 fázis teljesítménye",
           "haz_l3": "L3 fázis teljesítménye",
-          "elavult_perc": "Mérő elavulási ideje"
+          "elavult_perc": "Mérő elavulási ideje",
+          "haz_i1": "L1 (vagy a ház) árama",
+          "haz_i2": "L2 fázis árama",
+          "haz_i3": "L3 fázis árama",
+          "tartalek_szazalek": "Biztonsági tartalék"
         },
         "data_description": {
           "argorbe": "A villanyfiók Árgörbe szenzora (Rezsikövető 2.6.0+).",
@@ -26,7 +30,9 @@
           "alap_kw": "A jövő negyedóráiban ennyit foglal le a ház többi fogyasztójának.",
           "vetel": "Ha napelemes vagy: a hálózatból most vett teljesítmény. Ebből tudja, mennyit fedez a nap a menő eszközből, ha a többlet nulla – így nem kapcsol ki-be.",
           "haz_l1": "3 fázisnál: mind a három fázis mérője kell a fázisonkénti korláthoz; üresen hagyható.",
-          "elavult_perc": "Ha a ház-, fázis-, többlet- vagy vételmérő ennyi perce nem jelentett, elavultnak veszi (pl. leszakadt). Korlátnál ilyenkor új eszközt nem indít. 0 = nem vizsgálja."
+          "elavult_perc": "Ha a ház-, fázis-, többlet- vagy vételmérő ennyi perce nem jelentett, elavultnak veszi (pl. leszakadt). Korlátnál ilyenkor új eszközt nem indít. 0 = nem vizsgálja.",
+          "haz_i1": "Nem kötelező árammérő (A). A kismegszakító áramot figyel: ha megadod, a fázis (egy fázisnál a ház) terhelését ebből veszi. Három fázisnál mind a három kell.",
+          "tartalek_szazalek": "Ennyivel kisebb korláttal számol (pl. 10 % → 32 A helyett 28,8 A)."
         }
       }
     }
@@ -46,12 +52,18 @@
           "haz_l1": "L1 fázis teljesítménye",
           "haz_l2": "L2 fázis teljesítménye",
           "haz_l3": "L3 fázis teljesítménye",
-          "elavult_perc": "Mérő elavulási ideje"
+          "elavult_perc": "Mérő elavulási ideje",
+          "haz_i1": "L1 (vagy a ház) árama",
+          "haz_i2": "L2 fázis árama",
+          "haz_i3": "L3 fázis árama",
+          "tartalek_szazalek": "Biztonsági tartalék"
         },
         "data_description": {
           "vetel": "Ha napelemes vagy: a hálózatból most vett teljesítmény. Ebből tudja, mennyit fedez a nap a menő eszközből, ha a többlet nulla – így nem kapcsol ki-be.",
           "haz_l1": "3 fázisnál: mind a három fázis mérője kell a fázisonkénti korláthoz; üresen hagyható.",
-          "elavult_perc": "Ha a ház-, fázis-, többlet- vagy vételmérő ennyi perce nem jelentett, elavultnak veszi (pl. leszakadt). Korlátnál ilyenkor új eszközt nem indít. 0 = nem vizsgálja."
+          "elavult_perc": "Ha a ház-, fázis-, többlet- vagy vételmérő ennyi perce nem jelentett, elavultnak veszi (pl. leszakadt). Korlátnál ilyenkor új eszközt nem indít. 0 = nem vizsgálja.",
+          "haz_i1": "Nem kötelező árammérő (A). A kismegszakító áramot figyel: ha megadod, a fázis (egy fázisnál a ház) terhelését ebből veszi. Három fázisnál mind a három kell.",
+          "tartalek_szazalek": "Ennyivel kisebb korláttal számol (pl. 10 % → 32 A helyett 28,8 A)."
         }
       }
     }
@@ -170,6 +182,14 @@
       },
       "szabad_teljesitmeny": {
         "name": "Szabad teljesítmény"
+      },
+      "allapot": {
+        "name": "Állapot",
+        "state": {
+          "rendben": "Rendben",
+          "figyelmeztetes": "Figyelmeztetés",
+          "hiba": "Hiba"
+        }
       }
     },
     "binary_sensor": {

@@ -1,5 +1,16 @@
 # Változásnapló
 
+## 0.6.0 – 2026-12-22
+
+Megbízhatóság – az ütemterv első szakasza.
+
+- **Árammérés:** új, nem kötelező mezők: *L1 (vagy a ház) árama*, *L2 / L3 fázis árama* (A vagy mA). A kismegszakító áramot figyel, ezért ha megvan, a fázis (egy fázisnál a ház) terhelését ebből veszi, a névleges 230 V-tal kW-ra váltva – rossz teljesítménytényezőjű terhelésnél (motor, tápegység) pontosabb, mint a teljesítmény. Egy fázisnál a mért teljesítmény és az áramból számolt közül a nagyobbat veszi. A megadott, de adatot nem adó árammérő ugyanúgy számít, mint a kiesett házmérő (korlátnál új eszközt nem indít).
+- **Biztonsági tartalék:** a korlátot ennyi százalékkal kisebbnek veszi (0–30 %, alap 0).
+- **Rövid túlterhelési csúcs:** ha a mért terhelés egy percre a korlát fölé ugrik, de legfeljebb 120 %-ra (vízforraló, mikró), az előző mérést veszi: a saját menő eszköz nem áll le egy tüske miatt, de ebben a percben újat nem indít. Ha a következő percben is tart, vagy 120 % fölötti, a valódi mérés számít, és a saját eszközök visszavesznek (a naplóba egyszer figyelmeztetést ír).
+- **Állapot szenzor** (diagnosztikai): rendben / figyelmeztetés / hiba. Jellemzői: elavult mérők, „vak” mérők (korlátnál új indítást tiltók), tüske, túlterhelés és a terhelés aránya, árgörbe, sikertelen kapcsolások, kapcsolási hibák (idő, entitás, parancs, hibaüzenet).
+- **Kapcsolási hibák egységesen:** a szolgáltatáshívás hibája eszközönként megmarad a következő sikeres parancsig (Miért szenzor `hiba` jellemző, Állapot szenzor).
+- **Diagnosztika letöltése** az integráció menüjéből (beállítások, eszközök, állapot, terv).
+
 ## 0.5.4 – 2026-12-22
 
 Biztonsági javítások egy külső kódértékelés nyomán, tesztekkel.
