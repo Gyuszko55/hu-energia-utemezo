@@ -1,5 +1,14 @@
 # Változásnapló
 
+## 1.0.0 – 2026-12-22
+
+Stabil kiadás – az ütemterv utolsó szakasza. A 0.5.4–0.9.0 biztonsági, optimalizálási, előrejelzési és elemzési fejlesztései után.
+
+- **Migráció:** a beállítás-bejegyzés változata 1.2. Az 1.0 előtti bejegyzésnél az első induláskor a beállításokba kerülnek az azóta bejött mezők alapértékei (mérő elavulási ideje, tartalék, közös optimalizálás, fogyasztási profil, előrejelzés-szorzó; eszközönként fontosság, energiatárolónál körhatásfok és kopás) – a viselkedés nem változik, de az űrlap és a diagnosztika a tényleges értéket mutatja. Újabb (2.x) bejegyzést nem tölt be (visszalépés után sem ront el semmit).
+- **Integrációs tesztek** valódi, tesztkörnyezeti Home Assistantban (`tests_ha/`, 9 teszt): beállítás és az összes entitás, árnyéküzem (nem kapcsol), a `terv` szolgáltatás, Vezérlés + Azonnal → valódi kapcsolás, a beállítások módosítása (újratöltéssel), új ütemező és új eszköz űrlapja, migráció, visszalépés elleni védelem, diagnosztika, eltávolítás.
+- **Több Home Assistant-változat:** a GitHub-ellenőrzés az integrációs teszteket a legrégebbi támogatott (2025.9, Python 3.13) és a legújabb változattal (Python 3.14) is lefuttatja.
+- **Dokumentáció:** entitások teljes listája, diagnosztika, frissítés 0.x-ről, tesztelés.
+
 ## 0.9.0 – 2026-12-22
 
 Elemzés és diagnosztika – az ütemterv negyedik szakasza.

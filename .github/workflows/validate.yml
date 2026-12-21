@@ -40,3 +40,34 @@ jobs:
       # homeassistant: the coordinator tests import it (without it they are skipped)
       - run: pip install pytest homeassistant
       - run: python -m pytest -q -rs tests
+
+  # 1.0.0: integrációs tesztek valódi (tesztkörnyezeti) Home Assistanttal – a legrégebbi támogatott és a legújabb
+  # változattal (pytest-homeassistant-custom-component: minden változata egy Home Assistant-változatot rögzít)
+  integracio:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ha: "2025.9"
+            python: "3.13"
+            phacc: "==0.13.281"
+          - ha: "legújabb"
+            python: "3.14"
+            phacc: ""
+    name: integracio (HA ${{ matrix.ha }})
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
+        with:
+          python-version: ${{ matrix.python }}
+      - env:
+          PHACC: ${{ matrix.phacc }}
+        run: |
+          pip install "pytest-homeassistant-custom-component${PHACC}"
+          c=$(python -c "import homeassistant, os; print(os.path.join(os.path.dirname(homeassistant.__file__), 'package_constraints.txt'))")
+          pip install -c "$c" home-assistant-frontend habluetooth
+          python -c "import homeassistant.const as c; print('Home Assistant', c.__version__)"
+      - run: python -m pytest -q -rs -o asyncio_mode=auto tests_ha
