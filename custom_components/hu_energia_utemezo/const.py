@@ -13,6 +13,8 @@ CONF_AMPER = "amper"  # kismegszakító fázisonként; 0 = nincs korlát
 CONF_ALAP_KW = "alap_kw"  # a ház várható alapterhelése a jövő negyedóráiban
 CONF_VETEL = "vetel"  # 0.4.5: a hálózatból most vett teljesítmény (W vagy kW) – részleges napelem-fedezethez
 CONF_HAZ_L = ("haz_l1", "haz_l2", "haz_l3")  # 0.4.5: fázisonkénti teljesítmény (3 fázisnál; mind a három kell)
+CONF_ELAVULT = "elavult_perc"  # 0.5.4: ennél régebben jelentett fő mérőt elavultnak vesz; 0 = nem vizsgálja
+ELAVULT_PERC = 10
 
 CONF_TIPUS = "tipus"  # auto | akku | fogyaszto
 CONF_KW = "teljesitmeny_kw"

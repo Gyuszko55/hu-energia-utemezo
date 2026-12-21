@@ -64,7 +64,7 @@ def _koord(eszk, allapotok, sajat=False):
                                      data={"argorbe": "sensor.ar"}, options={})
     k.allapot = {"m": Allapot(sajat=sajat, latta_be=sajat)}
     k.azonnal, k.vezerles = {}, {"m": sajat}
-    k._kw_most, k._figyelmeztetve, k._sikertelen, k._utolso = {}, set(), set(), None
+    k._kw_most, k._figyelmeztetve, k._sikertelen, k._utolso, k._elavult = {}, set(), set(), None, set()
     k.naplo, k._visszatoltve = {}, {}
     k._tar = SimpleNamespace(async_delay_save=lambda *_: None)
     return K, k

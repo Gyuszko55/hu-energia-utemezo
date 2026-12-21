@@ -1,5 +1,15 @@
 # Változásnapló
 
+## 0.5.4 – 2026-12-22
+
+Biztonsági javítások egy külső kódértékelés nyomán, tesztekkel.
+
+- **Ismeretlen kapcsolóállapot:** az `unknown` állapotú kapcsolóhoz a vezérlés nem nyúl (eddig csak az `unavailable`-t kerülte, az ismeretlen állapotú kapcsolóra kiadhatott be- vagy kikapcsoló parancsot). A tervezés és a Miért-sor közben is működik.
+- **Hibás szám a mérésben:** a „nan”, „inf” állapotot nem veszi számnak (eddig bejuthatott a tervezőbe).
+- **Elavult mérés:** a ház-, fázis-, napelem-többlet és vételmérőnél nézi, mikor jelentett utoljára. Ha a beállított időnél (új mező: *Mérő elavulási ideje*, alap 10 perc, 0 = ki) régebben, vagy nem ad számot, nem számol vele, és egyszer a naplóba írja (a visszatérését is). Ha korlát van beállítva, és a ház- vagy egy megadott fázismérő ilyen, **új eszközt nem indít**, amíg a mérés vissza nem jön; ami megy, megy tovább, a Miért-sor megmondja, melyik mérő hiányzik. Az elavult többletet nullának veszi. Változás: eddig a megadott, de adatot nem adó fázismérőnél csak az összesített korláttal számolt.
+- **Árváltás a futás költségében:** ha két frissítés között negyedóra-határ (árváltás) van, a két szakasz a saját árával számít, nem az egész az újjal.
+- A leírásba bekerült: a szoftveres korlát nem helyettesíti a kismegszakítót.
+
 ## 0.5.3 – 2026-12-21
 
 - **Ház és rezsi kártya 1.9.2 – hitel, lízing külön a rezsitől.** A Rezsikövető 2.8.0 hitel/lízing fiókjainak törlesztője nem keveredik a rezsibe: a Számla csempén a rezsi várható összege és fizetendője a törlesztők nélkül, alatta külön sor „Hitel, lízing: … Ft/hó, fizetendő … · esedékesség”. A felugró ablakban három blokk: rezsi, hitel/lízing (havi törlesztő, fizetendő, lejárt), és együtt (a kettő összege). A fiókonkénti listában „havi törlesztő” és „következő törlesztő”. Hitelfiók nélkül a kártya változatlan.

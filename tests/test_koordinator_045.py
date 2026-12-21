@@ -36,7 +36,7 @@ def koord(fo, eszkozok, allapotok, azonnal=None, vezerles=None):
     subs = {sid: SimpleNamespace(subentry_type="eszkoz", data=d, title=sid) for sid, d in eszkozok.items()}
     k.config_entry = SimpleNamespace(subentries=subs, data={"argorbe": "sensor.ar"} | fo, options={})
     k.allapot, k.azonnal, k.vezerles = {}, azonnal or {}, vezerles or {sid: False for sid in eszkozok}
-    k._kw_most, k._figyelmeztetve, k._sikertelen, k._utolso = {}, set(), set(), None
+    k._kw_most, k._figyelmeztetve, k._sikertelen, k._utolso, k._elavult = {}, set(), set(), None, set()
     k.naplo, k._visszatoltve = {}, {}
     k._tar = SimpleNamespace(async_delay_save=lambda *_: None)
     return k
@@ -93,7 +93,10 @@ def test_fazisonkenti_korlat_bekotve():
                "sensor.l3": St(1000, unit_of_measurement="W")}
     d = frissit(koord(fo, {"x": es | {"eszkoz_fazis": "l1"}, "y": es | {"eszkoz_fazis": "l2"}}, allapot))
     assert not d["eszkozok"]["x"]["terv"].most and d["eszkozok"]["y"]["terv"].most  # L1: 0,68 kW szabad, L2: 3,18 kW
-    allapot.pop("sensor.l3")  # egy fázismérő hiányzik: csak az összesített korlát marad
+    allapot.pop("sensor.l3")  # 0.5.4: egy megadott fázismérő nem ad adatot – nem tudni a szabad teljesítményt: nem indít
+    d = frissit(koord(fo, {"x": es | {"eszkoz_fazis": "l1"}}, allapot))
+    assert not d["eszkozok"]["x"]["terv"].most and "nem ad friss adatot" in d["eszkozok"]["x"]["miert"]
+    fo.pop("haz_l3")  # nincs is megadva: csak az összesített korlát marad
     d = frissit(koord(fo, {"x": es | {"eszkoz_fazis": "l1"}}, allapot))
     assert d["eszkozok"]["x"]["terv"].most
 

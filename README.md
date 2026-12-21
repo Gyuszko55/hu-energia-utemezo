@@ -56,6 +56,7 @@ Kézzel: a `custom_components/hu_energia_utemezo` mappát másold a Home Assista
 | Ház teljesítménye | (nem kötelező) a fő mérő pillanatnyi teljesítménye (W vagy kW) |
 | Fázisok, amper | a főkapcsoló / kismegszakító – ebből lesz a korlát |
 | Alapterhelés | amit a ház a jövőbeli negyedórákban átlagosan fogyaszt (kW) |
+| Mérő elavulási ideje | (0.5.4, alap 10 perc) ha a ház-, fázis-, többlet- vagy vételmérő ennyi ideje nem jelentett, elavultnak veszi; 0 = nem vizsgálja |
 
 **Eszközök** (alfiók, *Eszköz hozzáadása*): név, típus (autótöltő / energiatároló / átidőzíthető fogyasztó), teljesítmény, igény (kWh vagy töltöttség-szenzor + cél), határidő, megszakítható-e, és a kapcsoló, amit majd vezérel.
 
@@ -71,6 +72,8 @@ Az integráció egy irányítópult-kártyát is hoz és magától betölt (0.4.
 - Csak olyan gépet kapcsoltass, amely áramkimaradás után magától folytatja / elindul (pl. késleltetett indításra állított mosogatógép).
 - Bojlernél a bojler saját termosztátja legyen legalább a legionella-hőfokon (alap 65 °C), különben a ciklus nem éri el, és hetente újrapróbálja.
 - Életvédelmi vagy fagyvédelmi eszközt (hűtő, fagyasztó, keringető szivattyú) ne bízz rá.
+- A szoftveres korlát **nem helyettesíti** a megfelelően méretezett kismegszakítót és villamos védelmet: csak abban segít, hogy az ütemező ne indítson többet, mint ami belefér.
+- **Mérőkiesés (0.5.4):** ha korlát van beállítva, és a ház- vagy egy fázismérő nem ad számot, vagy a beállított ideje (alap 10 perc) nem jelentett, az ütemező új eszközt nem indít, amíg a mérés vissza nem jön; ami megy, megy tovább. A Miért-sor és a napló szól róla. Az elavult napelem-többletet nullának veszi. Ismeretlen (`unknown`) vagy elérhetetlen kapcsolóhoz nem nyúl.
 - Ha kézzel kikapcsolod, a határidőig nem kapcsolja vissza.
 - **Ütemezésen kívüli futás (0.5.0):** ha egy eszköz megy, de nem az ütemező indította (kézzel vagy a gép saját időzítőjével), a kártya az ütemezések között mutatja: kezdés, mostani teljesítmény, eddigi fogyasztás és költség, a grafikonon csíkos sávval. Ehhez add meg az eszköz **Teljesítmény-szenzorát** (pl. az okos konnektorét; 20 W fölött működőnek veszi, a 15 percnél rövidebb szünet nem szakítja meg); nélküle a kapcsoló állapotából és a névleges teljesítményből becsül.
 - **Futásnapló (0.5.1):** minden futás felkerül a naplóba (kezdet, vég, fogyasztás, legnagyobb teljesítmény, költség, ki indította); a kártya az eszköz részleteinél a legutóbbi 10 futást és a havi összesítést mutatja. A Teljesítmény-szenzor megadásakor a korábbi futásokat is visszatölti: a részletes előzményből percre, a régebbi óránkénti statisztikából órára pontosan (legfeljebb 400 napra vissza; ezek költsége nem ismert).

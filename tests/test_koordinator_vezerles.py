@@ -38,7 +38,7 @@ def koord(adat, allapotok, vezerles):
     sub = SimpleNamespace(subentry_type="eszkoz", data=adat, title="Autó")
     k.config_entry = SimpleNamespace(subentries={"s": sub}, data={"fazis": 1}, options={})
     k.vezerles, k.allapot, k._kw_most, k._figyelmeztetve = vezerles, {"s": Allapot(sajat=True, latta_be=True)}, {}, set()
-    k.azonnal, k._sikertelen = {}, set()
+    k.azonnal, k._sikertelen, k._elavult = {}, set(), set()
     return k
 
 

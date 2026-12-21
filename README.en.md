@@ -29,7 +29,7 @@ The integration also ships and loads a dashboard card (Hungarian UI, since 0.4.0
 
 ## Safety
 
-New devices start with **Control off**. Only automate appliances that resume / start on their own after power returns. Do not put life-safety or frost-protection loads (fridge, freezer, circulation pump) under its control.
+New devices start with **Control off**. Only automate appliances that resume / start on their own after power returns. Do not put life-safety or frost-protection loads (fridge, freezer, circulation pump) under its control. The software limit does **not** replace a properly sized circuit breaker. Since 0.5.4, if a limit is set and the house or a phase meter returns no number or has not reported for the configured time (default 10 min), no new device is started until it comes back; switches in `unknown` / `unavailable` state are never toggled.
 
 ## License
 
