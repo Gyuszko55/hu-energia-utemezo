@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import dt as dt_util
@@ -26,6 +27,7 @@ def _tz(t: datetime | None) -> datetime | None:
 async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddEntitiesCallback) -> None:
     koord = entry.runtime_data
     async_add_entities([SzabadTeljesitmeny(koord, "szabad_teljesitmeny")] if koord.korlat_kw() else [])
+    async_add_entities([Allapot(koord, "allapot")])
     for sid, sub in entry.subentries.items():
         if sub.subentry_type != ESZKOZ:
             continue
@@ -116,3 +118,22 @@ class SzabadTeljesitmeny(UtemezoEntitas, SensorEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         d = self.coordinator.data or {}
         return {"korlat_kw": d.get("korlat_kw"), "haz_kw": d.get("haz_kw")}
+
+
+class Allapot(UtemezoEntitas, SensorEntity):
+    """0.6.0: az ütemező egészsége – rendben | figyelmeztetes | hiba, a részletekkel (elavult mérő, túlterhelés,
+    sikertelen vagy hibás kapcsolás, hiányzó árgörbe)."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = ["rendben", "figyelmeztetes", "hiba"]
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    @property
+    def native_value(self) -> str | None:
+        return ((self.coordinator.data or {}).get("diag") or {}).get("allapot")
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        d = dict(((self.coordinator.data or {}).get("diag") or {}))
+        d.pop("allapot", None)
+        return d

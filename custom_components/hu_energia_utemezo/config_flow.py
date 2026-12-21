@@ -18,7 +18,7 @@ from .const import (
     CONF_ALAP_KW, CONF_AMPER, CONF_ARGORBE, CONF_CEL_SOC, CONF_DARABOLHATO, CONF_FAZIS, CONF_HATARIDO, CONF_HAZ,
     CONF_ARAM, CONF_KAPACITAS, CONF_KAPCSOLO, CONF_MERES, CONF_KW, CONF_KWH, CONF_MIN_SOC, CONF_SOC, CONF_TIPUS, CONF_TOBBLET, DOMAIN, ESZKOZ,
     CONF_HOMERO, CONF_LITER, CONF_CEL_C, CONF_HISZT, CONF_LEGIO, CONF_LEGIO_C, CONF_COP,
-    CONF_ESZK_FAZIS, CONF_HAZ_L, CONF_KOMFORT_C, CONF_VETEL, ESZK_FAZIS, TIPUSOK, CONF_ELAVULT, ELAVULT_PERC,
+    CONF_ESZK_FAZIS, CONF_HAZ_L, CONF_KOMFORT_C, CONF_VETEL, ESZK_FAZIS, TIPUSOK, CONF_ELAVULT, ELAVULT_PERC, CONF_HAZ_I, CONF_TARTALEK,
 )
 
 
@@ -43,6 +43,8 @@ def _fo_sema(r: dict[str, Any]) -> vol.Schema:
         vol.Required(CONF_ALAP_KW, default=r.get(CONF_ALAP_KW, 0.5)): _szam(0, 30, 0.1, "kW"),
         _opc(CONF_VETEL, r): EntitySelector(EntitySelectorConfig(domain="sensor", device_class="power")),
         **{_opc(k, r): EntitySelector(EntitySelectorConfig(domain="sensor", device_class="power")) for k in CONF_HAZ_L},
+        **{_opc(k, r): EntitySelector(EntitySelectorConfig(domain="sensor", device_class="current")) for k in CONF_HAZ_I},
+        vol.Required(CONF_TARTALEK, default=r.get(CONF_TARTALEK, 0)): _szam(0, 30, 1, "%"),
         vol.Required(CONF_ELAVULT, default=r.get(CONF_ELAVULT, ELAVULT_PERC)): _szam(0, 120, 1, "perc"),
     })
 
@@ -76,7 +78,7 @@ class UtemezoOptions(OptionsFlow):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
             # a kitörölt választható mező az opciókban üresen marad: a data-beli régit is felülírja
-            return self.async_create_entry(data={CONF_TOBBLET: "", CONF_HAZ: "", CONF_VETEL: "", **dict.fromkeys(CONF_HAZ_L, "")}
+            return self.async_create_entry(data={CONF_TOBBLET: "", CONF_HAZ: "", CONF_VETEL: "", **dict.fromkeys(CONF_HAZ_L, ""), **dict.fromkeys(CONF_HAZ_I, "")}
                                            | _tisztit(user_input))
         r = {**self.config_entry.data, **self.config_entry.options}
         return self.async_show_form(step_id="init", data_schema=_fo_sema(r))

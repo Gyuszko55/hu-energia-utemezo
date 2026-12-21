@@ -16,7 +16,11 @@
           "haz_l1": "Phase L1 power",
           "haz_l2": "Phase L2 power",
           "haz_l3": "Phase L3 power",
-          "elavult_perc": "Meter staleness limit"
+          "elavult_perc": "Meter staleness limit",
+          "haz_i1": "L1 (or house) current",
+          "haz_i2": "L2 current",
+          "haz_i3": "L3 current",
+          "tartalek_szazalek": "Safety margin"
         },
         "data_description": {
           "argorbe": "The electricity account's price curve sensor (Rezsikövető 2.6.0+).",
@@ -26,7 +30,9 @@
           "alap_kw": "Reserved for the rest of the house in future quarter-hours.",
           "vetel": "With solar: the power drawn from the grid now. Used to tell how much of a running device the sun covers when the surplus is zero, so it does not toggle.",
           "haz_l1": "For 3 phases: all three phase meters are needed for the per-phase limit; optional.",
-          "elavult_perc": "If the house, phase, surplus or grid meter has not reported for this many minutes, it is treated as stale (e.g. disconnected). With a limit set, no new device is started meanwhile. 0 = off."
+          "elavult_perc": "If the house, phase, surplus or grid meter has not reported for this many minutes, it is treated as stale (e.g. disconnected). With a limit set, no new device is started meanwhile. 0 = off.",
+          "haz_i1": "Optional current sensor (A). The breaker trips on current: if set, the phase (single-phase: house) load is taken from it. Three-phase needs all three.",
+          "tartalek_szazalek": "Plans with a limit this much lower (e.g. 10 % → 28.8 A instead of 32 A)."
         }
       }
     }
@@ -46,12 +52,18 @@
           "haz_l1": "Phase L1 power",
           "haz_l2": "Phase L2 power",
           "haz_l3": "Phase L3 power",
-          "elavult_perc": "Meter staleness limit"
+          "elavult_perc": "Meter staleness limit",
+          "haz_i1": "L1 (or house) current",
+          "haz_i2": "L2 current",
+          "haz_i3": "L3 current",
+          "tartalek_szazalek": "Safety margin"
         },
         "data_description": {
           "vetel": "With solar: the power drawn from the grid now. Used to tell how much of a running device the sun covers when the surplus is zero, so it does not toggle.",
           "haz_l1": "For 3 phases: all three phase meters are needed for the per-phase limit; optional.",
-          "elavult_perc": "If the house, phase, surplus or grid meter has not reported for this many minutes, it is treated as stale (e.g. disconnected). With a limit set, no new device is started meanwhile. 0 = off."
+          "elavult_perc": "If the house, phase, surplus or grid meter has not reported for this many minutes, it is treated as stale (e.g. disconnected). With a limit set, no new device is started meanwhile. 0 = off.",
+          "haz_i1": "Optional current sensor (A). The breaker trips on current: if set, the phase (single-phase: house) load is taken from it. Three-phase needs all three.",
+          "tartalek_szazalek": "Plans with a limit this much lower (e.g. 10 % → 28.8 A instead of 32 A)."
         }
       }
     }
@@ -170,6 +182,14 @@
       },
       "szabad_teljesitmeny": {
         "name": "Free capacity"
+      },
+      "allapot": {
+        "name": "Status",
+        "state": {
+          "rendben": "OK",
+          "figyelmeztetes": "Warning",
+          "hiba": "Error"
+        }
       }
     },
     "binary_sensor": {
