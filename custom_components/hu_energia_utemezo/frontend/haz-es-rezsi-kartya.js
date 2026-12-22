@@ -24,7 +24,8 @@
  * kep: /hu_energia_utemezo/haz.jpg       # fotó a házrajz helyett (nem kötelező)
  * teljes: true                          # önálló dashboard (panel nézet): teljes magasság, középre igazítva
  */
-const VERZIO = "1.11.0";
+const VERZIO = "1.12.0";
+/* 1.12.0: előrejelzés pontossága (Energia-ütemező 1.2.0+) */
 /* 1.11.0: energiamérleg sor (Energia-ütemező 1.1.0+): hálózat, napelem, energiatároló, ház */
 /* 1.10.0: megtakarítás a napi átlagárhoz képest (negatív: drágább volt) */
 const megt = (x) => x == null ? null : x >= 0.5 ? `${Math.round(x)} Ft megtakarítás` : x <= -0.5 ? `${Math.round(-x)} Ft-tal drágább az átlagnál` : null;
@@ -763,6 +764,11 @@ class EnergiaKozpontKartya extends HTMLElement {
             al: `${o.proba} sorrendet próbált · mohó ${ft(o.moho_ft)}${o.moho_hiany_kwh ? `, ${szam(o.moho_hiany_kwh, 1)} kWh kimaradna` : ""}`, jo: o.javitott });
           if (al.pv_tobblet_kwh_24h) r.push({ c: "Várható napelem-többlet", e: `${szam(al.pv_tobblet_kwh_24h, 1)} kWh`, al: "a következő 24 órában (előrejelzés)" });
         }
+        const pp = al?.pv_pontossag, fp = al?.profil_pontossag; /* 1.12.0: előrejelzés és tény */
+        if (pp?.arany != null) r.push({ c: "Napelem-előrejelzés pontossága", e: `tény ${Math.round(pp.arany * 100)} %`,
+          al: `az előrejelzéshez képest · ${pp.napok} nap, ${szam(pp.teny_kwh, 1)} / ${szam(pp.elore_kwh, 1)} kWh · átl. eltérés ${Math.round(pp.mae_szazalek)} %`, jo: Math.abs(pp.arany - 1) < 0.15 });
+        if (fp?.arany != null) r.push({ c: "Fogyasztási profil pontossága", e: `tény ${Math.round(fp.arany * 100)} %`,
+          al: `a profilhoz képest · ${fp.napok} nap · átl. eltérés ${Math.round(fp.mae_szazalek)} %`, jo: fp.arany <= 1.05 });
         const m = u.merleg; /* 1.11.0: egységes energiamérleg */
         if (m && m.teljes && m.halozat_kw != null) {
           const h = m.halozat_kw;

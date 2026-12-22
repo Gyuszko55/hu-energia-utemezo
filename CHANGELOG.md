@@ -1,5 +1,15 @@
 # Változásnapló
 
+## 1.2.0 – 2026-12-22
+
+Prediktív energiagazdálkodás – a külső kódértékelés ütemtervének harmadik szakasza.
+
+- **Előretekintő energiatároló-stratégia** (`motor/akku.py`): a tároló a következő 24 órát időrendben számolja – a tervezett hálózati töltésből és a várható napelem-többletből töltődik (a töltési teljesítménnyel és hatásfokkal, a kapacitásig), és a ház alapterhelését fedezi (a merítési teljesítménnyel és hatásfokkal). A merítést a legdrágább, megérő negyedórákra osztja úgy, hogy a töltöttség egyetlen későbbi negyedórában se essen a minimum alá. Így merít a délutáni napelem-töltés előtt is, ha a nap úgyis visszatölti; nem merít olyan negyedórában, amelyet a napelem fedez, vagy amikor a hálózatról tölt.
+- **24 órás töltöttség-előrejelzés:** az *Energiatároló üzemmód* szenzor új jellemzői: `soc_elore` (óránként a várható töltöttség), `soc_min_24h`, `merites_kwh`, `merites_negyed`, `kuszob_ft`.
+- **Előrejelzés és tény összevetése** (`motor/osszevetes.py`): óránként rögzíti az előrejelzett energiát – az óra kezdete előtt, befagyasztva, hogy az összevetés tisztességes legyen – és a ténylegesen mértet. Napelem: a nyers előrejelzés a *Napelem termelése* mérővel; alapterhelés: a profil a ház mért fogyasztásával (az ütemezett eszközök nélkül). Az *Állapot* szenzor `pv_pontossag` és `profil_pontossag` jellemzője: arány (tény / előrejelzés), torzítás, átlagos eltérés, 14 napra; 35 napot őriz. A Ház és rezsi kártya (1.12.0) a tervezőben mutatja.
+- **Hétköznapi és hétvégi fogyasztási profil:** ahol elég adat van, a hétvégi negyedórákra a hétvégi napok profilját veszi (`alap_profil_hetvege`).
+- 261 egységteszt.
+
 ## 1.1.0 – 2026-12-22
 
 Architektúra és szabályozás – a külső kódértékelés ütemtervének második szakasza.

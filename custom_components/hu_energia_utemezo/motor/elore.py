@@ -153,44 +153,33 @@ def profil(pontok: list[tuple[datetime, float]], tz: tzinfo, *, hanyad: float = 
     return ki
 
 
-def alap_negyedek(profil_: dict[int, float], negyedek: list[datetime], tz: tzinfo) -> dict[datetime, float]:
-    """A profil a tervezett negyedórákra (helyi óra szerint)."""
-    return {q: profil_[h] for q in negyedek if (h := q.astimezone(tz).hour) in profil_}
+def profil_napfajta(pontok: list[tuple[datetime, float]], tz: tzinfo, *, hanyad: float = 0.75,
+                    min_nap: int = 3) -> dict[str, dict[int, float]]:
+    """1.2.0: külön profil hétköznapra és hétvégére (ahol elég adat van – 14 napból hétvégén 4 nap)."""
+    hk = [(t, kw) for t, kw in pontok if t.astimezone(tz).weekday() < 5]
+    hv = [(t, kw) for t, kw in pontok if t.astimezone(tz).weekday() >= 5]
+    return {"hetkoznap": profil(hk, tz, hanyad=hanyad, min_nap=min_nap), "hetvege": profil(hv, tz, hanyad=hanyad, min_nap=min_nap)}
 
 
-def akku_dontes(arak: dict[datetime, float], most: datetime, *, soc: float, min_soc: float, kapacitas_kwh: float,
-                alap: dict[datetime, float], alap_kw: float, tobblet: dict[datetime, float], tobblet_ar: float | None,
-                hatasfok: float = 0.9, kopas_ft: float = 0.0, horizont: timedelta = timedelta(hours=24),
-                kisuto_kw: float | None = None, kisut_hatasfok: float | None = None) -> tuple[str, str]:
-    """Merítsen-e most az energiatároló (önfogyasztás) vagy tartson. A tárolt energia annyit ér, amennyiért a
-    legolcsóbban visszatölthető (a következő 24 órában a legolcsóbb negyed, vagy a várható napelem-többlet az átvételi
-    áron), osztva a körhatásfokkal, plusz a kopás. Csak az ennél drágább negyedórákban éri meg meríteni; a meglévő
-    energia a legdrágább ilyen negyedórákra jut (a ház alapterhelése szerint). Ha a mostani köztük van: merít.
-    1.1.0: a tárolt energiából a merítési hatásfokkal kevesebb jut a házba (alapból a körhatásfok négyzetgyöke), és
-    negyedóránként legfeljebb a merítési teljesítménnyel (kisuto_kw) – ami e fölött kell, az a hálózatból jön."""
-    t0 = _negyed(most)
-    ido = sorted(q for q in arak if t0 <= q < t0 + horizont)
-    if not ido or t0 not in arak:
-        return "onfogyasztas", "nincs ár a mostani negyedórára – a ház fogyasztását az energiatároló fedezi"
-    tolt = min(arak[q] for q in ido)
-    if tobblet and tobblet_ar is not None and any(tobblet.get(q, 0) > 0.2 for q in ido):
-        tolt = min(tolt, tobblet_ar)
-    kuszob = tolt / max(hatasfok, 0.1) + kopas_ft
-    k_h = kisut_hatasfok if kisut_hatasfok else math.sqrt(max(hatasfok, 0.01))
-    hasznos = max(soc - min_soc, 0.0) / 100 * kapacitas_kwh * min(k_h, 1.0)
-    erdemes = sorted((q for q in ido if arak[q] >= kuszob), key=lambda q: (-arak[q], q))
-    juttat: set[datetime] = set()
-    for q in erdemes:
-        if hasznos <= 1e-6:
-            break
-        juttat.add(q)
-        p = max(alap.get(q, alap_kw), 0.05)
-        hasznos -= (min(p, kisuto_kw) if kisuto_kw else p) * 0.25
-    most_ar = arak[t0]
-    if t0 in juttat:
-        return "onfogyasztas", (f"megéri meríteni: most {most_ar:.0f} Ft/kWh, a visszatöltés a veszteséggel és a kopással "
-                                f"{kuszob:.0f} Ft/kWh")
-    if most_ar < kuszob:
-        return "tartas", (f"nem éri meg meríteni: most {most_ar:.0f} Ft/kWh, a visszatöltés a veszteséggel és a kopással "
-                          f"{kuszob:.0f} Ft/kWh lenne")
-    return "tartas", f"a drágább negyedórákra tartogatja (most {most_ar:.0f} Ft/kWh; a tárolt energia nem elég mindenre)"
+def alap_negyedek(profil_: dict[int, float], negyedek: list[datetime], tz: tzinfo,
+                  napfajta: dict[str, dict[int, float]] | None = None) -> dict[datetime, float]:
+    """A profil a tervezett negyedórákra (helyi óra szerint). 1.2.0: ha van napfajta szerinti profil, a nap fajtájáé
+    (hétköznap / hétvége), ahol abban nincs adat, az összesített."""
+    ki: dict[datetime, float] = {}
+    for q in negyedek:
+        lt = q.astimezone(tz)
+        nf = (napfajta or {}).get("hetvege" if lt.weekday() >= 5 else "hetkoznap") or {}
+        if lt.hour in nf:
+            ki[q] = nf[lt.hour]
+        elif lt.hour in profil_:
+            ki[q] = profil_[lt.hour]
+    return ki
+
+
+def akku_dontes(arak: dict[datetime, float], most: datetime, **kw: Any) -> tuple[str, str]:
+    """Merítsen-e most az energiatároló (önfogyasztás) vagy tartson. 1.2.0: az előretekintő stratégia (motor/akku.py)
+    döntése – a tárolt energia időrendben, a várható visszatöltéssel, a töltöttség minimuma alatt soha."""
+    from .akku import akku_strategia  # noqa: PLC0415
+
+    s = akku_strategia(arak, most, **kw)
+    return s.mod, s.miert

@@ -100,7 +100,8 @@ class AkkuMod(EszkozEntitas, SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        return {"miert": self.i.get("akku_miert"), "arnyekuzem": not self.i.get("vezerles", False)}
+        return {"miert": self.i.get("akku_miert"), "arnyekuzem": not self.i.get("vezerles", False),
+                **(self.i.get("akku_strategia") or {})}  # 1.2.0: küszöb, tervezett merítés, 24 órás töltöttség-előrejelzés
 
 
 class SzabadTeljesitmeny(UtemezoEntitas, SensorEntity):
