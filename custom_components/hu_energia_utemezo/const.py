@@ -1,7 +1,7 @@
 """Energia-ütemező – állandók."""
 
 DOMAIN = "hu_energia_utemezo"
-VERZIO = "1.2.0"
+VERZIO = "1.3.0"
 ESZKOZ = "eszkoz"  # alárendelt bejegyzés: egy ütemezett eszköz (autótöltő, házi akku, átidőzíthető fogyasztó)
 PLATFORMS = ["sensor", "binary_sensor", "switch"]
 FRISSITES_MP = 60
@@ -34,6 +34,10 @@ ALAPERTEK_AKKU = {"kor_hatasfok": 90, "kopas_ft": 20}  # ennyi nap óránkénti 
 CONF_PV_TELJ = "pv_teljesitmeny"  # a napelem pillanatnyi termelése (W vagy kW)
 CONF_AKKU_TELJ = "akku_teljesitmeny"  # az energiatároló teljesítménye (W vagy kW)
 CONF_AKKU_TOLT_POZ = "akku_tolt_pozitiv"  # az energiatároló-mérő töltéskor pozitív (különben merítéskor)
+# 1.3.0: kísérleti egzakt (MILP) tervező – csak összevetésre, nem vezérel
+CONF_EGZAKT = "egzakt_osszevetes"
+EGZAKT_PERC = 15  # ennyi percenként fut (háttérszálon, legfeljebb EGZAKT_MP másodpercig)
+EGZAKT_MP = 10
 TUSKE_ARANY = 1.2  # 0.6.0: egyperces túllépést eddig tűr (a kismegszakító hőkioldója ennél jóval lassabb)
 
 CONF_TIPUS = "tipus"  # auto | akku | fogyaszto
@@ -65,6 +69,11 @@ CONF_MIN_KW = "min_kw"  # a szabályozott teljesítmény alsó határa (autótö
 CONF_KISUTO_KW = "max_kisuto_kw"  # energiatároló: legnagyobb merítési teljesítmény (a töltési a teljesítmény mező)
 CONF_TOLT_HATASFOK = "tolt_hatasfok"  # energiatároló: töltés hatásfoka (%), a merítésé külön
 CONF_KISUT_HATASFOK = "kisut_hatasfok"
+# 1.3.0: rugalmasság (késleltetési büntetés) és indításonkénti költség
+CONF_RUGALMASSAG = "rugalmassag"
+RUGALMASSAG = {"nagy": 0.0, "kozepes": 1.0, "kicsi": 4.0}  # Ft/kWh óránként
+CONF_INDITAS_FT = "inditas_ft"
+INDITAS_FT = {"auto": 5.0, "akku": 5.0, "bojler": 2.0, "fogyaszto": 0.0}  # alapérték típusonként
 
 TIPUSOK = ("auto", "akku", "fogyaszto", "bojler")
 HATASFOK = {"auto": 0.9, "akku": 0.95, "fogyaszto": 1.0, "bojler": 0.95}  # töltési veszteség: a hálózatból vett / a tárolt

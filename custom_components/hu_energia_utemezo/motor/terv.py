@@ -43,6 +43,8 @@ class Eszkoz:
     most_tilos: bool = False  # 0.4.3: nemrég kapcsolt ki – a mostani negyedórában még ne induljon
     most_megy_kw: float = 0.0  # 0.4.4: ennyivel megy most (az ütemező kapcsolta be) – a mért többletből ez már hiányzik
     fazis: int | None = None  # 0.4.5, fázisonkénti korlátnál: 1–3 = ezen a fázison; 0 = háromfázisú; None = nem tudni
+    rugalmassag: float = 0.0  # 1.3.0: késleltetési büntetés Ft/kWh óránként (0 = teljesen rugalmas; nagyobb: inkább előbb)
+    inditas_ft: float = 0.0  # 1.3.0: indításonkénti költség (Ft) – kevesebb ki-be kapcsolás a darabolható eszköznél
 
 
 @dataclass
@@ -57,6 +59,8 @@ class Terv:
     atlag_ar: float | None = None
     kw_negyed: list[float] = field(default_factory=list)  # a negyedórák teljesítménye (a korlát miatt kevesebb is lehet)
     nap_kwh: float = 0.0  # 0.8.0: ennyi jut rá a várható (előre jelzett) napelem-többletből
+    inditasok: int = 0  # 1.3.0: hány külön futásból áll (a most menő folytatása nem új indítás)
+    buntetes_ft: float = 0.0  # 1.3.0: indítások + késleltetés büntetése (a sorrend-választáshoz; nem valódi költség)
 
     @property
     def kezdes(self) -> datetime | None:
@@ -217,6 +221,32 @@ def tervez(arak: list[Ar], most: datetime, eszkozok: list[Eszkoz], *, korlat_kw:
                         nap[q] = min(v, p_)
                         eff[q] = nap[q] / p_ * (tobblet_ar or 0.0) + (1 - nap[q] / p_) * ar_e[q]
 
+            def rang(t: datetime) -> float:
+                """1.3.0: a negyed „ára” a választáshoz – a valódi (többlettel csökkentett) ár + a késleltetés büntetése."""
+                return eff[t] + e.rugalmassag * (t - t0).total_seconds() / 3600
+
+            megy_most = e.most_megy_kw > 0 or e.most_kell  # a most menő folytatása nem új indítás
+
+            def gyujt_ciklus(jelolt: list[datetime]) -> list[datetime]:
+                """1.3.0: a legolcsóbb negyedórák az indítás költségével: egy magányos negyed egy új indítás, a meglévő
+                futáshoz csatlakozó nem, két futást összekötő eggyel kevesebb – így kevesebb ki-be kapcsolás."""
+                kell, ki_, szabad_ = e.igeny_kwh, set(), set(jelolt)
+                if megy_most:
+                    ki_virt = {t0 - NEGYED}
+                else:
+                    ki_virt = set()
+                while kell > 1e-9 and szabad_:
+                    def ar_(t: datetime) -> tuple[float, datetime]:
+                        kwh = min(telj(t) * 0.25, kell)
+                        sz = sum(x in ki_ or x in ki_virt for x in (t - NEGYED, t + NEGYED))
+                        ind = e.inditas_ft if sz == 0 else -e.inditas_ft if sz == 2 else 0.0
+                        return (rang(t) * kwh + ind) / max(kwh, 1e-9), t
+                    t = min(szabad_, key=ar_)
+                    szabad_.discard(t)
+                    ki_.add(t)
+                    kell -= telj(t) * 0.25
+                return sorted(ki_)
+
             def gyujt(sorrend: list[datetime]) -> list[datetime]:
                 kell, ki_ = e.igeny_kwh, []
                 for t in sorrend:
@@ -234,14 +264,15 @@ def tervez(arak: list[Ar], most: datetime, eszkozok: list[Eszkoz], *, korlat_kw:
                 valasztott = jeloltek if e.darabolhato else (_osszefuggo(jeloltek, n, eff) or [])
                 terv.ok = "hatarido"
             elif e.darabolhato:
-                valasztott = gyujt(sorted(jeloltek, key=lambda t: (eff[t], t)))
+                valasztott = (gyujt_ciklus(jeloltek) if e.inditas_ft > 0
+                              else gyujt(sorted(jeloltek, key=lambda t: (rang(t), t))))
                 terv.ok = "legolcsobb"
             else:
-                valasztott = _osszefuggo(jeloltek, n, eff) or []
+                valasztott = _osszefuggo(jeloltek, n, {t: rang(t) for t in jeloltek} if e.rugalmassag else eff) or []
                 terv.ok = "legolcsobb"
             if e.most_kell and e.darabolhato and t0 in jeloltek and t0 not in valasztott:
                 # minimális bekapcsolt idő: a mostani negyedóra is az övé (a korlátba belefér), a többi a megszokott sorrendben
-                valasztott = gyujt([t0] + sorted((t for t in jeloltek if t != t0), key=lambda t: (eff[t], t)))
+                valasztott = gyujt([t0] + sorted((t for t in jeloltek if t != t0), key=lambda t: (rang(t), t)))
             maradek = e.igeny_kwh
             for t in valasztott:
                 p = telj(t)
@@ -260,6 +291,11 @@ def tervez(arak: list[Ar], most: datetime, eszkozok: list[Eszkoz], *, korlat_kw:
                 if not e.azonnal:
                     terv.ok = "nem_fer"
             terv.negyedek = valasztott
+            terv.inditasok = sum(1 for i_, t in enumerate(valasztott)
+                                 if (i_ == 0 and not (megy_most and t == t0)) or (i_ > 0 and valasztott[i_ - 1] != t - NEGYED))
+            terv.buntetes_ft = round(terv.inditasok * e.inditas_ft + sum(
+                e.rugalmassag * (t - t0).total_seconds() / 3600 * min(p_ * 0.25, e.igeny_kwh)
+                for t, p_ in zip(valasztott, terv.kw_negyed)), 2)
             terv.koltseg_ft = round(terv.koltseg_ft, 2)
             terv.nap_kwh = round(terv.nap_kwh, 3)
             energia = e.igeny_kwh - max(maradek, 0.0)
@@ -294,12 +330,13 @@ def tervez(arak: list[Ar], most: datetime, eszkozok: list[Eszkoz], *, korlat_kw:
     tobbi = [e for e in eszkozok if not (e.azonnal or e.most_kell)]
     alap = elol + sorted(tobbi, key=lambda e: (e.elsobbseg, sures(e), hat_ts(e), e.azon))
     ki = _fut(alap)
+    moho_valos = round(sum(t.koltseg_ft for t in ki), 2)  # 1.3.0: a valódi költség (a büntetések nélkül)
 
     def pont(tervek: list[Terv]) -> tuple:
         szint: dict[int, float] = {}
         for e, t in zip(rendek[-1], tervek):
             szint[e.elsobbseg] = szint.get(e.elsobbseg, 0.0) + t.hiany_kwh
-        return tuple(round(szint[k], 3) for k in sorted(szint)) + (round(sum(t.koltseg_ft for t in tervek), 2),)
+        return tuple(round(szint[k], 3) for k in sorted(szint)) + (round(sum(t.koltseg_ft + t.buntetes_ft for t in tervek), 2),)
 
     rendek = [alap]
     moho = pont(ki)
@@ -345,7 +382,7 @@ def tervez(arak: list[Ar], most: datetime, eszkozok: list[Eszkoz], *, korlat_kw:
                 javult = probal(r) or javult
         ki = legjobb
     if info is not None:
-        info.update(moho_ft=moho[-1], ft=round(sum(t.koltseg_ft for t in ki), 2),
+        info.update(moho_ft=moho_valos, ft=round(sum(t.koltseg_ft for t in ki), 2),
                     moho_hiany_kwh=round(sum(moho[:-1]), 3), hiany_kwh=round(sum(t.hiany_kwh for t in ki), 3), proba=proba)
         info.update(megtakaritas_ft=round(info["moho_ft"] - info["ft"], 2),
                     javitott=info["hiany_kwh"] < info["moho_hiany_kwh"] - 1e-6

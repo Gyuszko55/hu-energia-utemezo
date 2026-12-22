@@ -24,7 +24,8 @@ from .const import (
     CONF_HAZ_I, CONF_TARTALEK, TUSKE_ARANY, CONF_OPTIMALIZAL, CONF_FONTOSSAG,
     CONF_PV_ELORE, CONF_PV_SZORZO, CONF_PROFIL, CONF_KOPAS, CONF_KORHATASFOK, PROFIL_NAP,
     CONF_SZABALYOZO, CONF_MIN_KW, CONF_KISUTO_KW, CONF_TOLT_HATASFOK, CONF_KISUT_HATASFOK,
-    CONF_PV_TELJ, CONF_AKKU_TELJ, CONF_AKKU_TOLT_POZ,
+    CONF_PV_TELJ, CONF_AKKU_TELJ, CONF_AKKU_TOLT_POZ, CONF_EGZAKT, EGZAKT_PERC, EGZAKT_MP, CONF_RUGALMASSAG, RUGALMASSAG,
+    CONF_INDITAS_FT, INDITAS_FT,
 )
 from .motor.terv import (
     NEGYED, Ar, Eszkoz, Terv, akku_mod, bojler_cel, bojler_igeny_kwh, futo_foglalas, igeny_kwh, indoklas, kovetkezo_hatarido,
@@ -43,6 +44,7 @@ from .motor.vegrehajt import (
 from .motor.merleg import energiamerleg
 from .motor.akku import akku_strategia
 from .motor import osszevetes as O
+from .motor import egzakt as EG
 
 _LOGGER = logging.getLogger(__name__)
 FESZULTSEG = 230
@@ -92,7 +94,11 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
     _profil_ido: datetime | None = None
     _ossz: dict[str, dict[str, list[float | None]]] | None = None  # 1.2.0: előrejelzés–tény összevetés (pv, alap) óránként
     _profil_nf: dict[str, dict[int, float]] = {}  # 1.2.0: hétköznapi és hétvégi profil
-    _pv_jelzes: str | None = None  # 1.0.1: a napelem-előrejelzés utoljára jelzett állapota (egyszer naplóz)
+    _pv_jelzes: str | None = None
+    _egzakt_ido: datetime | None = None  # 1.3.0
+    _egzakt_fut = False
+    _egzakt_telepites: bool | None = None
+    _egzakt_eredmeny: dict[str, Any] | None = None  # 1.0.1: a napelem-előrejelzés utoljára jelzett állapota (egyszer naplóz)
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         super().__init__(hass, _LOGGER, name=DOMAIN, update_interval=timedelta(seconds=FRISSITES_MP), config_entry=entry)
@@ -384,6 +390,8 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                                azonnal=self.azonnal.get(sid, False) or bool(bojler.get("komfort")),
                                min_kw=self._min_kw(d, tipus), most_kell=kell, most_tilos=tilos,
                                fazis=ESZK_FAZIS.get(d.get(CONF_ESZK_FAZIS)), elsobbseg=int(d.get(CONF_FONTOSSAG) or 3),
+                               rugalmassag=RUGALMASSAG.get(d.get(CONF_RUGALMASSAG) or "nagy", 0.0),
+                               inditas_ft=E.szam(d.get(CONF_INDITAS_FT), INDITAS_FT.get(tipus, 0.0)),
                                # a mért többletből a saját, most menő eszköz fogyasztása már hiányzik: visszakapja
                                most_megy_kw=self._kw_most.get(sid, E.beall(d.get(CONF_KW), 0))
                                if a.sajat and self.vezerles.get(sid) else 0.0))
@@ -418,6 +426,19 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # 0.7.0: a tervezés (több sorrend kipróbálása) háttérszálon – tiszta függvény, nem nyúl a HA-hoz
         ex = getattr(self.hass, "async_add_executor_job", None)
         tervek = {t.azon: t for t in (await ex(fn) if ex is not None else fn())}
+        # 1.3.0: kísérleti egzakt (MILP) tervező – ugyanazokkal a bemenetekkel, EGZAKT_PERC percenként, háttérszálon;
+        # csak összevet, nem vezérel. Az Azonnal és a nemrég bekapcsolt eszköz terve rögzített (a heurisztikáé).
+        if b.get(CONF_EGZAKT) and arak and ex is not None and not self._egzakt_fut and (
+                self._egzakt_ido is None or most - self._egzakt_ido >= timedelta(minutes=EGZAKT_PERC)):
+            self._egzakt_ido = most
+            rogz = [tervek[e.azon] for e in eszk if (e.azonnal or e.most_kell) and e.azon in tervek]
+            pont_h = EG.pontszam(eszk, list(tervek.values()))
+            fn_e = partial(EG.egzakt_terv, arak, most, eszk, rogzitett=rogz, korlat_kw=korlat, alap_kw=alap_kw,
+                           alap_q=alap_q or None, most_haz_kw=haz_kw, foglalas=foglalas, fazis_korlat_kw=fazis_korlat,
+                           most_fazis_kw=most_fazis, foglalas_f=foglalas_f if fazisos else None, tobblet_kw=tobblet_kw,
+                           tobblet_ar=tobblet_ar, elore=elore_t or None, idokorlat_s=EGZAKT_MP)
+            self.config_entry.async_create_background_task(self.hass, self._egzakt(fn_e, eszk, pont_h, most),
+                                                           "ütemező egzakt összevetés")
         ki: dict[str, Any] = {}
         for sid, i in info.items():
             a = self.allapot[sid]
@@ -526,6 +547,8 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
             O.elore_rogzit(alr, alap_q, most)
             O.tisztit(alr, most)
             diag["profil_pontossag"] = O.statisztika(alr, most)
+        if b.get(CONF_EGZAKT):
+            diag["egzakt"] = self._egzakt_eredmeny
         if self._profil_nf.get("hetvege"):
             diag["alap_profil_hetvege"] = dict(sorted(self._profil_nf["hetvege"].items()))
         diag["allapot"] = ("hiba" if vak or tulterheles or diag["kapcsolasi_hiba"]
@@ -533,6 +556,45 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                            or pv_allapot not in (None, "ok") else "rendben")
         return {"most": most, "forras": forras, "diag": diag, "korlat_kw": korlat, "haz_kw": haz_kw, "tobblet_kw": tobblet_kw,
                 "tobblet_ar": tobblet_ar, "eszkozok": ki, "van_ar": bool(arak), "elavult": sorted(self._elavult), "merleg": merleg}
+
+    async def _egzakt(self, fn: Any, eszk: list[Eszkoz], pont_h: tuple, most: datetime) -> None:
+        """1.3.0: az egzakt terv háttérben; ha a scipy nincs meg, egyszer megpróbálja telepíteni (csak ha az összevetést
+        bekapcsolták). Az eredmény az Állapot szenzor `egzakt` jellemzőjébe kerül."""
+        self._egzakt_fut = True
+        try:
+            if not await self.hass.async_add_executor_job(EG.elerheto):
+                if self._egzakt_telepites is None:
+                    self._egzakt_telepites = await self._scipy_telepit()
+                if not self._egzakt_telepites or not await self.hass.async_add_executor_job(EG.elerheto):
+                    self._egzakt_eredmeny = {"allapot": "nem_elerheto", "ido": dt_util.as_local(most).isoformat(timespec="minutes")}
+                    return
+            r = await self.hass.async_add_executor_job(fn)
+            if r is None:
+                return
+            pont_e = EG.pontszam(eszk, r.tervek)
+            self._egzakt_eredmeny = {
+                "allapot": r.allapot, "ido_s": r.ido_s, "valtozok": r.valtozok,
+                "ido": dt_util.as_local(most).isoformat(timespec="minutes"),
+                "heurisztika_ft": pont_h[-1], "egzakt_ft": pont_e[-1], "kulonbseg_ft": round(pont_h[-1] - pont_e[-1], 2),
+                "heurisztika_hiany_kwh": round(sum(pont_h[:-1]), 3), "egzakt_hiany_kwh": round(sum(pont_e[:-1]), 3),
+                "egzakt_jobb": pont_e < pont_h}
+        except Exception:  # noqa: BLE001 – a kísérleti összevetés hibája nem érinti a vezérlést
+            _LOGGER.warning("Az egzakt összevetés nem sikerült", exc_info=True)
+            self._egzakt_eredmeny = {"allapot": "hiba", "ido": dt_util.as_local(most).isoformat(timespec="minutes")}
+        finally:
+            self._egzakt_fut = False
+
+    async def _scipy_telepit(self) -> bool:
+        """A scipy telepítése a Home Assistant saját követelmény-kezelőjével (csak a bekapcsolt összevetéshez)."""
+        try:
+            from homeassistant.requirements import async_process_requirements  # noqa: PLC0415
+
+            await async_process_requirements(self.hass, DOMAIN, ["scipy>=1.11"])
+            _LOGGER.info("A scipy telepítve az egzakt összevetéshez")
+            return True
+        except Exception:  # noqa: BLE001
+            _LOGGER.warning("A scipy nem telepíthető – az egzakt összevetés nem érhető el", exc_info=True)
+            return False
 
     def _naploz(self, sid: str, kesz: dict[str, Any], arak: list[Ar] | None = None) -> None:
         """Lezárult futás a naplóba (a tüskéket kihagyja). 0.9.0: a nap átlagára (a megtakarításhoz) és – ha az ütemező
