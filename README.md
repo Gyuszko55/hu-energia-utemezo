@@ -20,6 +20,8 @@ Sorrend minden percben: védelmi korlát → felhasználói kényszer (Azonnal, 
 
 **Előrejelzések (0.8.0):** a jövő negyedóráiban a ház alapterhelését a **fogyasztási profilból** veszi (a házmérő elmúlt 14 napja, óránként a felső negyedes érték – a korlát szempontjából óvatos), ahol nincs adat, az állandóból. Megadott **napelem-előrejelzésnél** a várható többletet (termelés × óvatosság − alapterhelés) a jövő negyedóráira is számolja: amennyit egy eszköz ebből fedez, az az átvételi áron kerül, így a töltés, a bojler és az energiatároló töltése a várhatóan napos negyedórákra kerül (a Miért-sor írja, mennyi jön várhatóan a napból). Az **energiatároló** csak akkor merít, ha a mostani ár drágább, mint a legolcsóbb visszatöltés (a következő 24 órában, vagy a várható napelem-többlet) a körhatásfokkal és a kopással; ha a tárolt energia kevés, a legdrágább negyedórákra tartogatja.
 
+**Tanulás és elemzés (1.4.0):** az előrejelzés és a tény összevetéséből óránként korrigál – a napelem-előrejelzést csak lefelé, a fogyasztási profilt csak felfelé (mindig az óvatos irányba). Az *Éves megtakarítás* szenzor és a `terv` szolgáltatás idei, tavalyi, összes és havi bontásban mutatja a költséget, az elért átlagárat és a megtakarítást.
+
 **Optimalizálás (1.3.0):** eszközönként rugalmasság (mennyire tolható későbbre) és indításonkénti költség (kevesebb ki-be kapcsolás). Választható *kísérleti egzakt összevetés*: egy matematikai optimalizáló (MILP) 15 percenként megtervezi ugyanazt, és megmutatja, mennyivel lehetne jobb a terv – nem vezérel.
 
 **Előretekintés (1.2.0):** az energiatároló a következő 24 órát időrendben tervezi (töltés a hálózatról és a napelemből, merítés a legdrágább negyedórákban, a minimum töltöttség alá soha), és megmutatja a várható töltöttséget óránként. Az ütemező óránként összeveti az előrejelzett és a tényleges napelem-termelést és alapterhelést; a fogyasztási profil hétköznapra és hétvégére külön számol.
@@ -41,7 +43,7 @@ Sorrend minden percben: védelmi korlát → felhasználói kényszer (Azonnal, 
 
 Következő indulás · Tervezett költség (átlagár, megtakarítás a mostani indításhoz képest, negyedórák) · Miért? · Most menne · Azonnal · Vezérlés · Havi költség (0.9.0) · (energiatárolónál) Energiatároló üzemmód.
 
-Az ütemezőn: Szabad teljesítmény (ha van korlát) · Energiamérleg (1.1.0) · **Állapot** (0.6.0, diagnosztikai: rendben / figyelmeztetés / hiba, az okokkal, a közös optimalizálás összevetésével, a fogyasztási profillal és a várható napelem-többlettel) · Havi megtakarítás (0.9.0).
+Az ütemezőn: Szabad teljesítmény (ha van korlát) · Energiamérleg (1.1.0) · Éves megtakarítás (1.4.0) · **Állapot** (0.6.0, diagnosztikai: rendben / figyelmeztetés / hiba, az okokkal, a közös optimalizálás összevetésével, a fogyasztási profillal és a várható napelem-többlettel) · Havi megtakarítás (0.9.0).
 
 Szolgáltatás: `hu_energia_utemezo.terv` (csak válasz) – minden eszköz terve negyedórákkal, futásnapló, napi és havi összesítés, az ütemező állapota.
 

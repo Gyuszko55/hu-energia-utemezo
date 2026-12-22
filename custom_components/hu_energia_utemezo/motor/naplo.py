@@ -159,3 +159,68 @@ def napi_atlag(arak: list, nap_helyi: str, tz) -> float | None:
     """0.9.0: egy helyi nap (ÉÉÉÉ-HH-NN) negyedórás árainak átlaga (Ft/kWh), ha legalább a nap fele ismert."""
     lista = [p.ar for p in arak if p.ar is not None and p.tol.astimezone(tz).strftime("%Y-%m-%d") == nap_helyi]
     return round(sum(lista) / len(lista), 3) if len(lista) >= 48 else None
+
+
+# --- 1.4.0: hosszú távú elemzés ---
+
+def _ures_agg() -> dict:
+    return {"db": 0, "kwh": 0.0, "ft": 0.0, "ft_kwh": 0.0, "atlag_kwh": 0.0, "atlag_ft": 0.0, "meg": 0.0,
+            "utemezo_kwh": 0.0, "kezi_kwh": 0.0, "terv": 0.0, "teny": 0.0}
+
+
+def honap_agg(futasok: list[Futas], tz) -> dict[str, dict]:
+    """Hónaponként (helyi ÉÉÉÉ-HH) összegzett adatok – a régi futások ebben a formában maradnak meg (archívum), ha a
+    napló legrégebbi futásai kiesnek."""
+    h: dict[str, dict] = {}
+    for f in futasok:
+        x = h.setdefault(f.tol.astimezone(tz).strftime("%Y-%m"), _ures_agg())
+        x["db"] += 1
+        x["kwh"] += f.kwh
+        if f.ft is not None:
+            x["ft"] += f.ft
+            x["ft_kwh"] += f.kwh
+            if f.atlag_ar is not None:
+                x["atlag_kwh"] += f.kwh
+                x["atlag_ft"] += f.kwh * f.atlag_ar
+                x["meg"] += f.kwh * f.atlag_ar - f.ft
+        if f.inditotta == "utemezo":
+            x["utemezo_kwh"] += f.kwh
+        elif f.inditotta == "kezi":
+            x["kezi_kwh"] += f.kwh
+        if f.terv_ft is not None and f.ft is not None:
+            x["terv"] += f.terv_ft
+            x["teny"] += f.ft
+    return h
+
+
+def agg_osszead(a: dict, b: dict) -> dict:
+    return {k: a.get(k, 0) + b.get(k, 0) for k in _ures_agg()}
+
+
+def agg_kiir(x: dict) -> dict:
+    """Egy összesítés olvasható formában: kWh, Ft, elért átlagár, a napi átlagár (súlyozva), megtakarítás (Ft és %),
+    az ütemező indította energia aránya, a terv pontossága."""
+    atlag = x["ft"] / x["ft_kwh"] if x["ft_kwh"] > 0.01 else None
+    napi = x["atlag_ft"] / x["atlag_kwh"] if x["atlag_kwh"] > 0.01 else None
+    ismert = x["utemezo_kwh"] + x["kezi_kwh"]
+    return {"db": x["db"], "kwh": round(x["kwh"], 2), "ft": round(x["ft"]) if x["ft_kwh"] else None,
+            "atlag_ar": None if atlag is None else round(atlag, 1), "napi_atlag_ar": None if napi is None else round(napi, 1),
+            "megtakaritas_ft": round(x["meg"]) if x["atlag_kwh"] else None,
+            "megtakaritas_szazalek": round(x["meg"] / x["atlag_ft"] * 100, 1) if x["atlag_ft"] > 0.5 else None,
+            "utemezo_szazalek": round(x["utemezo_kwh"] / ismert * 100) if ismert > 0.01 else None,
+            "terv_ft": round(x["terv"]) if x["terv"] else None, "teny_ft": round(x["teny"]) if x["terv"] else None}
+
+
+def gazdasagossag(honapok: dict[str, dict], ma: str) -> dict:
+    """Az archívum és a napló hónapjaiból: idei, tavalyi és összes, valamint az utolsó 12 hónap. ma: ÉÉÉÉ-HH."""
+    ev = ma[:4]
+    ossz, idei, tavaly = _ures_agg(), _ures_agg(), _ures_agg()
+    for k, x in honapok.items():
+        ossz = agg_osszead(ossz, x)
+        if k[:4] == ev:
+            idei = agg_osszead(idei, x)
+        elif k[:4] == str(int(ev) - 1):
+            tavaly = agg_osszead(tavaly, x)
+    return {"idei": agg_kiir(idei), "tavalyi": agg_kiir(tavaly), "osszes": agg_kiir(ossz),
+            "honapok": [{"honap": k} | agg_kiir(honapok[k]) for k in sorted(honapok)[-12:]],
+            "kezdete": min(honapok) if honapok else None}

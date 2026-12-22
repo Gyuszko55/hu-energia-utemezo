@@ -1,7 +1,7 @@
 """Energia-ütemező – állandók."""
 
 DOMAIN = "hu_energia_utemezo"
-VERZIO = "1.3.0"
+VERZIO = "1.4.0"
 ESZKOZ = "eszkoz"  # alárendelt bejegyzés: egy ütemezett eszköz (autótöltő, házi akku, átidőzíthető fogyasztó)
 PLATFORMS = ["sensor", "binary_sensor", "switch"]
 FRISSITES_MP = 60
@@ -38,6 +38,12 @@ CONF_AKKU_TOLT_POZ = "akku_tolt_pozitiv"  # az energiatároló-mérő töltésko
 CONF_EGZAKT = "egzakt_osszevetes"
 EGZAKT_PERC = 15  # ennyi percenként fut (háttérszálon, legfeljebb EGZAKT_MP másodpercig)
 EGZAKT_MP = 10
+# 1.4.0: tanulás az előrejelzés és a tény összevetéséből – csak óvatos irányba korrigál
+CONF_TANULAS = "tanulas"
+TANULAS_NAP = 21  # ennyi nap óránkénti összevetéséből
+TANULAS_MIN_NAP = 5  # egy órára legalább ennyi napnyi adat kell
+PV_KORR = (0.3, 1.0)  # a napelem-előrejelzés szorzója: csak csökkenthet
+PROFIL_KORR = (1.0, 1.5)  # az alapterhelés szorzója: csak növelhet (a korlát szempontjából óvatos)
 TUSKE_ARANY = 1.2  # 0.6.0: egyperces túllépést eddig tűr (a kismegszakító hőkioldója ennél jóval lassabb)
 
 CONF_TIPUS = "tipus"  # auto | akku | fogyaszto

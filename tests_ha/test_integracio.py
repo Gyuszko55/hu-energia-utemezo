@@ -47,7 +47,7 @@ async def test_beallitas_es_entitasok(hass: HomeAssistant) -> None:
     reg = er.async_get(hass)
     sajat = {e.translation_key: e.entity_id for e in er.async_entries_for_config_entry(reg, entry.entry_id)}
     for k in ("kovetkezo_indulas", "tervezett_koltseg", "miert", "havi_koltseg", "most_menne", "azonnal", "vezerles",
-              "allapot", "havi_megtakaritas", "szabad_teljesitmeny", "energiamerleg"):
+              "allapot", "havi_megtakaritas", "szabad_teljesitmeny", "energiamerleg", "eves_megtakaritas"):
         assert k in sajat, k
     assert hass.states.get(sajat["allapot"]).state == "rendben"
     assert hass.states.get(sajat["vezerles"]).state == "off"  # árnyéküzem

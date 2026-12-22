@@ -1,5 +1,14 @@
 # Változásnapló
 
+## 1.4.0 – 2026-12-22
+
+Adaptív rendszer – a külső kódértékelés ütemtervének utolsó szakasza.
+
+- **Tanulás az előrejelzési hibákból** (*Tanulás* beállítás, alapból be): az 1.2.0 óta gyűjtött óránkénti összevetésből (legalább 5 nap, 21 napra visszamenőleg) óránként korrigál. A napelem-előrejelzést, ahol rendszeresen túlbecsült, a tényleges arányra veszi le (a beállított óvatossági szorzó helyett; 0,3–1,0 között – emelni nem emel). A fogyasztási profilt, ahol a ház rendszeresen többet fogyasztott, arányosan megemeli (1,0–1,5 – csökkenteni nem csökkenti, a korlát szempontjából óvatos). Az összevetés a nyers előrejelzést és profilt rögzíti, így a korrekció nem méri vissza önmagát. Az *Állapot* szenzor `tanulas` jellemzője mutatja az óránkénti szorzókat.
+- **Gazdaságossági elemzés:** idei, tavalyi, összes és az utolsó 12 hónap – kWh, Ft, elért átlagár, a napok súlyozott átlagára, megtakarítás Ft-ban és %-ban, az ütemező indította energia aránya, a tervezett és a tényleges költség. Új *Éves megtakarítás* szenzor (minden eszköz, eszközönkénti bontással); a `terv` szolgáltatás `gazdasagossag` része; a kártya (1.14.0) a tervezőben az *Idén* és a *Tanulás* sort mutatja.
+- **Hosszú távú megőrzés:** a napló eszközönként 400 futást tart; ami kiesik, annak havi összesítése egy archívumba kerül, így az éves és az összes megtakarítás nem vész el.
+- 291 egység- és 10 integrációs teszt; próba-HA-ban (2026.10) is kipróbálva, az egzakt összevetéssel együtt.
+
 ## 1.3.0 – 2026-12-22
 
 Fejlett optimalizálás – a külső kódértékelés ütemtervének negyedik szakasza.

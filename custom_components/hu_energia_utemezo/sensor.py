@@ -28,7 +28,7 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddE
     koord = entry.runtime_data
     async_add_entities([SzabadTeljesitmeny(koord, "szabad_teljesitmeny")] if koord.korlat_kw() else [])
     async_add_entities([Allapot(koord, "allapot"), HaviMegtakaritas(koord, "havi_megtakaritas"),
-                        Energiamerleg(koord, "energiamerleg")])
+                        Energiamerleg(koord, "energiamerleg"), EvesMegtakaritas(koord, "eves_megtakaritas")])
     for sid, sub in entry.subentries.items():
         if sub.subentry_type != ESZKOZ:
             continue
@@ -159,6 +159,32 @@ class Energiamerleg(UtemezoEntitas, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         return dict((self.coordinator.data or {}).get("merleg") or {})
+
+
+class EvesMegtakaritas(UtemezoEntitas, SensorEntity):
+    """1.4.0: idei megtakarítás összesen (minden eszköz, a napi átlagárhoz képest), a hosszú távú elemzéssel: idei,
+    tavalyi, összes, az utolsó 12 hónap és eszközönként – a napló archívumával, így a régi futások sem vesznek el."""
+
+    _attr_device_class = SensorDeviceClass.MONETARY
+    _attr_native_unit_of_measurement = "Ft"
+    _attr_state_class = SensorStateClass.TOTAL
+    _attr_suggested_display_precision = 0
+    _attr_icon = "mdi:chart-timeline-variant-shimmer"
+
+    @property
+    def last_reset(self) -> datetime:
+        return dt_util.start_of_local_day().replace(month=1, day=1)
+
+    @property
+    def native_value(self) -> float:
+        return self.coordinator.gazdasagossag()["idei"]["megtakaritas_ft"] or 0
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        k = self.coordinator
+        g = k.gazdasagossag()
+        g["eszkozok"] = {s.title: k.gazdasagossag(sid)["idei"] for sid, s in k.eszkozok().items()}
+        return g
 
 
 def _honap_eleje() -> datetime:

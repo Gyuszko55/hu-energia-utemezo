@@ -28,7 +28,8 @@
           "pv_teljesitmeny": "Napelem termelése (most)",
           "akku_teljesitmeny": "Energiatároló teljesítménye (most)",
           "akku_tolt_pozitiv": "Az energiatároló-mérő töltéskor pozitív",
-          "egzakt_osszevetes": "Kísérleti egzakt összevetés"
+          "egzakt_osszevetes": "Kísérleti egzakt összevetés",
+          "tanulas": "Tanulás"
         },
         "data_description": {
           "argorbe": "A villanyfiók Árgörbe szenzora (Rezsikövető 2.6.0+).",
@@ -48,7 +49,8 @@
           "pv_teljesitmeny": "Nem kötelező: az energiamérleghez (W vagy kW).",
           "akku_teljesitmeny": "Nem kötelező: az energiamérleghez (W vagy kW).",
           "akku_tolt_pozitiv": "Kapcsold ki, ha a mérő merítéskor mutat pozitív értéket.",
-          "egzakt_osszevetes": "15 percenként egy egzakt matematikai optimalizálóval (MILP) is megtervezi ugyanazt, és az Állapot szenzorban összeveti a használt tervvel (költség, kimaradó energia). Nem vezérel. A scipy csomagot igényli – bekapcsoláskor egyszer telepíti (kb. 40 MB)."
+          "egzakt_osszevetes": "15 percenként egy egzakt matematikai optimalizálóval (MILP) is megtervezi ugyanazt, és az Állapot szenzorban összeveti a használt tervvel (költség, kimaradó energia). Nem vezérel. A scipy csomagot igényli – bekapcsoláskor egyszer telepíti (kb. 40 MB).",
+          "tanulas": "Az előrejelzés és a tény óránkénti összevetéséből (legalább 5 nap) korrigál: a napelem-előrejelzést ahol rendszeresen túlbecsült, lejjebb veszi; a fogyasztási profilt ahol a ház rendszeresen többet fogyasztott, megemeli. Csak az óvatos irányba."
         }
       }
     }
@@ -80,7 +82,8 @@
           "pv_teljesitmeny": "Napelem termelése (most)",
           "akku_teljesitmeny": "Energiatároló teljesítménye (most)",
           "akku_tolt_pozitiv": "Az energiatároló-mérő töltéskor pozitív",
-          "egzakt_osszevetes": "Kísérleti egzakt összevetés"
+          "egzakt_osszevetes": "Kísérleti egzakt összevetés",
+          "tanulas": "Tanulás"
         },
         "data_description": {
           "vetel": "Ha napelemes vagy: a hálózatból most vett teljesítmény. Ebből tudja, mennyit fedez a nap a menő eszközből, ha a többlet nulla – így nem kapcsol ki-be.",
@@ -95,7 +98,8 @@
           "pv_teljesitmeny": "Nem kötelező: az energiamérleghez (W vagy kW).",
           "akku_teljesitmeny": "Nem kötelező: az energiamérleghez (W vagy kW).",
           "akku_tolt_pozitiv": "Kapcsold ki, ha a mérő merítéskor mutat pozitív értéket.",
-          "egzakt_osszevetes": "15 percenként egy egzakt matematikai optimalizálóval (MILP) is megtervezi ugyanazt, és az Állapot szenzorban összeveti a használt tervvel (költség, kimaradó energia). Nem vezérel. A scipy csomagot igényli – bekapcsoláskor egyszer telepíti (kb. 40 MB)."
+          "egzakt_osszevetes": "15 percenként egy egzakt matematikai optimalizálóval (MILP) is megtervezi ugyanazt, és az Állapot szenzorban összeveti a használt tervvel (költség, kimaradó energia). Nem vezérel. A scipy csomagot igényli – bekapcsoláskor egyszer telepíti (kb. 40 MB).",
+          "tanulas": "Az előrejelzés és a tény óránkénti összevetéséből (legalább 5 nap) korrigál: a napelem-előrejelzést ahol rendszeresen túlbecsült, lejjebb veszi; a fogyasztási profilt ahol a ház rendszeresen többet fogyasztott, megemeli. Csak az óvatos irányba."
         }
       }
     }
@@ -259,6 +263,9 @@
       },
       "energiamerleg": {
         "name": "Energiamérleg"
+      },
+      "eves_megtakaritas": {
+        "name": "Éves megtakarítás"
       }
     },
     "binary_sensor": {

@@ -28,7 +28,8 @@
           "pv_teljesitmeny": "Solar production (now)",
           "akku_teljesitmeny": "Battery power (now)",
           "akku_tolt_pozitiv": "Battery meter positive when charging",
-          "egzakt_osszevetes": "Experimental exact comparison"
+          "egzakt_osszevetes": "Experimental exact comparison",
+          "tanulas": "Learning"
         },
         "data_description": {
           "argorbe": "The electricity account's price curve sensor (Rezsikövető 2.6.0+).",
@@ -48,7 +49,8 @@
           "pv_teljesitmeny": "Optional: for the energy balance (W or kW).",
           "akku_teljesitmeny": "Optional: for the energy balance (W or kW).",
           "akku_tolt_pozitiv": "Turn off if the meter is positive while discharging.",
-          "egzakt_osszevetes": "Every 15 minutes also plans the same with an exact mathematical optimiser (MILP) and compares it with the plan in use in the Status sensor (cost, unmet energy). Does not control anything. Needs the scipy package – installed once when enabled (about 40 MB)."
+          "egzakt_osszevetes": "Every 15 minutes also plans the same with an exact mathematical optimiser (MILP) and compares it with the plan in use in the Status sensor (cost, unmet energy). Does not control anything. Needs the scipy package – installed once when enabled (about 40 MB).",
+          "tanulas": "Corrects from the hourly forecast-vs-actual comparison (at least 5 days): lowers the solar forecast where it regularly overestimated, raises the load profile where the house regularly used more. Only in the cautious direction."
         }
       }
     }
@@ -80,7 +82,8 @@
           "pv_teljesitmeny": "Solar production (now)",
           "akku_teljesitmeny": "Battery power (now)",
           "akku_tolt_pozitiv": "Battery meter positive when charging",
-          "egzakt_osszevetes": "Experimental exact comparison"
+          "egzakt_osszevetes": "Experimental exact comparison",
+          "tanulas": "Learning"
         },
         "data_description": {
           "vetel": "With solar: the power drawn from the grid now. Used to tell how much of a running device the sun covers when the surplus is zero, so it does not toggle.",
@@ -95,7 +98,8 @@
           "pv_teljesitmeny": "Optional: for the energy balance (W or kW).",
           "akku_teljesitmeny": "Optional: for the energy balance (W or kW).",
           "akku_tolt_pozitiv": "Turn off if the meter is positive while discharging.",
-          "egzakt_osszevetes": "Every 15 minutes also plans the same with an exact mathematical optimiser (MILP) and compares it with the plan in use in the Status sensor (cost, unmet energy). Does not control anything. Needs the scipy package – installed once when enabled (about 40 MB)."
+          "egzakt_osszevetes": "Every 15 minutes also plans the same with an exact mathematical optimiser (MILP) and compares it with the plan in use in the Status sensor (cost, unmet energy). Does not control anything. Needs the scipy package – installed once when enabled (about 40 MB).",
+          "tanulas": "Corrects from the hourly forecast-vs-actual comparison (at least 5 days): lowers the solar forecast where it regularly overestimated, raises the load profile where the house regularly used more. Only in the cautious direction."
         }
       }
     }
@@ -259,6 +263,9 @@
       },
       "energiamerleg": {
         "name": "Energy balance"
+      },
+      "eves_megtakaritas": {
+        "name": "Yearly savings"
       }
     },
     "binary_sensor": {
