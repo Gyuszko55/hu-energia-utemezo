@@ -1,5 +1,17 @@
 # Változásnapló
 
+## 1.0.1 – 2026-12-22
+
+Biztonsági és megbízhatósági javítás egy külső kódértékelés nyomán.
+
+- **Fázisonkénti túlterhelés:** ha a házmérő is adott értéket, a terhelési arány csak az összesített terhelést nézte, a fázisokat nem (egy precedencia-hiba miatt). Így egy túlterhelt fázis (pl. 3 × 16 A-nél L1 18 A, összesen 34 A) „rendben” állapotot mutatott, és a tüsketűrés sem rá vonatkozott. Most a ház és minden fázis közül a legnagyobb arány számít. (Az eszközök tervezése eddig is fázisonként figyelte a korlátot – ez az *Állapot* szenzort, a túlterhelés-jelzést és a tüske kezelését érintette.)
+- **Bemenetek ellenőrzése egy helyen** (`motor/ervenyes.py`): az árgörbe, az átvételi ár, a napelem-előrejelzés, a töltöttség, a bojler vízhőfoka, a statisztikák és minden beállításból vett szám. A „nan”, „inf” szövegből lett szám, a képtelen nagyságrend (pl. rossz mértékegység: 900 MW-os ház, 120 %-os töltöttség) nem számít; a negatív ár érvényes marad. Hibás beállítási értéknél az alapérték lép életbe kivétel helyett.
+- **Árgörbe:** az értelmezhetetlen árú pont kimarad; ugyanarra a negyedórára érkező több pontból egy marad.
+- **Napelem-előrejelzés:** az azonos időpontú pontok egyszer számítanak (átlag), a képtelen érték kimarad. Ha az előrejelzés lejárt (nincs pont a mostani időponttól előre), a szenzor 36 óránál régebben frissült vagy nem elérhető, az ütemező nélküle tervez, és az *Állapot* „figyelmeztetés” (`pv_elore` jellemző), egyszer naplóz.
+- **Kétirányú árammérő:** az áram nagysága számít, az előjele nem.
+- **Új tesztek:** ár- és bemenet-ellenőrzés, fázisvédelem, napelem-hibák, és tulajdonságalapú tesztek (hypothesis): 150 véletlen ár-, korlát- és eszközhelyzetben ellenőrzi, hogy a korlát és a fázisok sehol nem lépnek túl, a határidő után nincs futás, a nem megszakítható gép egyben fut, és a közös optimalizálás soha nem rosszabb a mohó tervnél. 229 egységteszt.
+- A koordinátor szétbontásának első lépése: a terhelési arány a `motor/korlat.py`-ba került.
+
 ## 1.0.0 – 2026-12-22
 
 Stabil kiadás – az ütemterv utolsó szakasza. A 0.5.4–0.9.0 biztonsági, optimalizálási, előrejelzési és elemzési fejlesztései után.

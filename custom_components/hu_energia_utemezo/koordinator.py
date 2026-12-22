@@ -29,6 +29,8 @@ from .motor.terv import (
     negyed_kezdete, tervez,
 )
 from .motor import elore as EL
+from .motor import ervenyes as E
+from .motor.korlat import terheles_arany
 from .motor import naplo as N
 from .motor.vegrehajt import KI_PROBA, MIN_BE, MIN_KI, TURELEM, Allapot, aram_a, kulso_lepes, lepes, minido, uj_ciklus
 
@@ -40,11 +42,7 @@ MIN_TOLTO_KW = 1.4  # autótöltő: 6 A × 230 V (IEC 61851) – ennél kisebb �
 def _szam(hass: HomeAssistant, eid: str | None) -> float | None:
     if not eid or (s := hass.states.get(eid)) is None:
         return None
-    try:
-        v = float(s.state)
-    except (TypeError, ValueError):
-        return None
-    return v if math.isfinite(v) else None  # 0.5.4: a „nan”, „inf” szöveg is számnak látszana
+    return E.szam(s.state)  # 0.5.4/1.0.1: a „nan”, „inf” szöveg is számnak látszana
 
 
 def _kw(hass: HomeAssistant, eid: str | None) -> float | None:
@@ -52,7 +50,8 @@ def _kw(hass: HomeAssistant, eid: str | None) -> float | None:
     if v is None:
         return None
     egys = (hass.states.get(eid).attributes.get("unit_of_measurement") or "").lower()
-    return v / 1000 if egys == "w" else v * 1000 if egys == "mw" else v
+    v = v / 1000 if egys == "w" else v * 1000 if egys == "mw" else v
+    return E.tartomany(v, E.TELJESITMENY_KW)  # 1.0.1: a képtelen érték (rossz mértékegység, szenzorhiba) nem számít
 
 
 def utc(t: datetime) -> datetime:
@@ -73,7 +72,7 @@ def _amper(hass: HomeAssistant, eid: str | None) -> float | None:
     if v is None:
         return None
     egys = (hass.states.get(eid).attributes.get("unit_of_measurement") or "").lower()
-    return v / 1000 if egys == "ma" else v
+    return E.tartomany(abs(v / 1000 if egys == "ma" else v), E.ARAM_A)  # 1.0.1: a kétirányú mérő előjele nem számít
 
 
 def _ar_most(arak: list[Ar], most: datetime) -> float | None:
@@ -113,6 +112,7 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
     _tul_jelezve = False
     _profil: dict[int, float] = {}  # 0.8.0: napszakos alapterhelés (helyi óra → kW); csak újra-értékadással változik
     _profil_ido: datetime | None = None
+    _pv_jelzes: str | None = None  # 1.0.1: a napelem-előrejelzés utoljára jelzett állapota (egyszer naplóz)
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         super().__init__(hass, _LOGGER, name=DOMAIN, update_interval=timedelta(seconds=FRISSITES_MP), config_entry=entry)
@@ -192,18 +192,18 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
         for x in stat.get(eid, []):
             t = x["start"]
             t = dt_util.utc_from_timestamp(t) if isinstance(t, (int, float)) else t
-            if x.get("mean") is not None:
-                pontok.append((t, float(x["mean"]) * szor))
+            if (v := E.szam(x.get("mean"))) is not None:
+                pontok.append((t, v * szor))
         self._profil = EL.profil(pontok, dt_util.get_default_time_zone())
         self._profil_ido = most
         _LOGGER.info("Fogyasztási profil: %d óra, %d mérésből", len(self._profil), len(pontok))
 
     def _szorzo(self) -> float:
         """0.6.0: a biztonsági tartalékkal csökkentett korlát szorzója."""
-        return 1 - min(max(float(self.beall.get(CONF_TARTALEK) or 0), 0.0), 50.0) / 100
+        return 1 - min(max(E.beall(self.beall.get(CONF_TARTALEK), 0), 0.0), 50.0) / 100
 
     def korlat_kw(self) -> float | None:
-        amper = float(self.beall.get(CONF_AMPER) or 0)
+        amper = E.beall(self.beall.get(CONF_AMPER), 0)
         return round(int(self.beall.get(CONF_FAZIS) or 1) * amper * FESZULTSEG / 1000 * self._szorzo(), 2) if amper > 0 else None
 
     def _mert_kw(self, eid: str | None, most: datetime, ertek: Any = None) -> float | None:
@@ -216,7 +216,7 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 st = self.hass.states.get(eid)
                 _LOGGER.warning("%s: nem ad számot (%s) – nem számol vele", eid, st.state if st is not None else "nincs ilyen entitás")
             return None
-        perc = float(self.beall.get(CONF_ELAVULT, ELAVULT_PERC) or 0)
+        perc = E.beall(self.beall.get(CONF_ELAVULT, ELAVULT_PERC), 0)
         kor = _kor_perc(self.hass.states.get(eid), most) if perc > 0 else None
         if kor is not None and kor > perc:
             if eid not in self._elavult:
@@ -239,10 +239,18 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 t = dt_util.parse_datetime(str(p["t"]))
                 if t is None:
                     continue  # értelmezhetetlen időpont: kihagyja
-                ki.append(Ar(utc(t), None if p.get("ar") is None else float(p["ar"])))
+                ar_ = None if p.get("ar") is None else E.tartomany(p["ar"], E.AR_FT)
+                if p.get("ar") is not None and ar_ is None:
+                    continue  # 1.0.1: nan, inf, szöveg vagy képtelen nagyságrend: a pont kimarad
+                ki.append(Ar(utc(t), ar_))
             except (KeyError, TypeError, ValueError, AttributeError):
                 continue
-        return ki, s.attributes.get("forras")
+        # 1.0.1: ugyanarra a negyedórára több pont: az utolsó érvényes ár marad (a rendezés és a költség egyértelmű)
+        egyedi: dict[datetime, Ar] = {}
+        for a in ki:
+            if a.ar is not None or a.tol not in egyedi:
+                egyedi[a.tol] = a
+        return sorted(egyedi.values(), key=lambda a: a.tol), s.attributes.get("forras")
 
     async def _async_update_data(self) -> dict[str, Any]:
         most = dt_util.utcnow()
@@ -250,13 +258,13 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
         b = self.beall
         tobblet_kw = max(self._mert_kw(b.get(CONF_TOBBLET), most) or 0.0, 0.0)  # elavult többlet: 0 (nem számít rá)
         ts = self.hass.states.get(b.get(CONF_TOBBLET) or "")
-        tobblet_ar = ts.attributes.get("betap_ar") if ts is not None else None
+        tobblet_ar = E.tartomany(ts.attributes.get("betap_ar"), E.AR_FT) if ts is not None else None  # 1.0.1
         haz_kw = self._mert_kw(b.get(CONF_HAZ), most)
         korlat = self.korlat_kw()
         vetel_kw = self._mert_kw(b.get(CONF_VETEL), most) if b.get(CONF_VETEL) else None
         # 0.4.5: fázisonkénti korlát – 3 fázisnál, ha mind a három fázis mérője megvan és ad értéket
         fazis_l = [self._mert_kw(b.get(k), most) for k in CONF_HAZ_L]
-        amper = float(b.get(CONF_AMPER) or 0)
+        amper = E.beall(b.get(CONF_AMPER), 0)
         haromf = str(b.get(CONF_FAZIS) or "1") == "3"
         # 0.6.0: árammérő – a kismegszakító áramot figyel: ha megvan, a fázisterhelést (1 fázisnál a házét) ebből veszi,
         # a névleges 230 V-tal kW-ra váltva (a korlát is amper × 230 V, így az arány pontos, a teljesítménytényezőtől függetlenül)
@@ -275,8 +283,7 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # 0.6.0: rövid túlterhelési csúcs (pl. vízforraló): az első túlterhelt percben, ha legfeljebb TUSKE_ARANY-szoros,
         # az előző mérést veszi – a saját menő eszköz nem áll le egy tüske miatt, de újat ilyenkor sem indít. Ha a
         # következő percben is tart, a valódi mérés számít (a saját eszközök visszavesznek).
-        arany = max([haz_kw / korlat] if korlat and haz_kw is not None else [0.0]
-                    + ([x / fazis_korlat for x in fazis_l] if fazis_korlat else []))
+        arany = terheles_arany(haz_kw, korlat, fazis_l, fazis_korlat)  # 1.0.1: a fázisok a házmérő mellett is számítanak
         tuske = False
         if arany > 1:
             if not self._tul_elozo and arany <= TUSKE_ARANY and self._elozo_meres is not None:
@@ -306,7 +313,7 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
         levon_f = [0.0, 0.0, 0.0]
         for sid, s in self.eszkozok().items():
             a = self.allapot.get(sid, Allapot())
-            kw = float(s.data.get(CONF_KW) or 0)
+            kw = E.beall(s.data.get(CONF_KW), 0)
             fz = ESZK_FAZIS.get(s.data.get(CONF_ESZK_FAZIS))
             if a.fut_ig is not None:
                 # házmérő nélkül a mostani negyedórát is foglalja (nincs mérés, amelyben benne lenne)
@@ -330,7 +337,7 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
         for sid, sub in self.eszkozok().items():
             d = sub.data
             tipus = d.get(CONF_TIPUS, "fogyaszto")
-            soc = _szam(self.hass, d.get(CONF_SOC))
+            soc = E.tartomany(_szam(self.hass, d.get(CONF_SOC)), E.SOC)  # 1.0.1: 0–100 %
             hat = None
             if d.get(CONF_HATARIDO):
                 o, p, *_ = (int(x) for x in str(d[CONF_HATARIDO]).split(":"))
@@ -343,23 +350,23 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
             bojler: dict[str, Any] = {}
             if tipus == "bojler":
                 soc = None
-                meres = _szam(self.hass, d.get(CONF_HOMERO))
-                legio_c = float(d.get(CONF_LEGIO_C) or 65)
+                meres = E.tartomany(_szam(self.hass, d.get(CONF_HOMERO)), E.VIZ_C)  # 1.0.1
+                legio_c = E.beall(d.get(CONF_LEGIO_C), 65)
                 if meres is not None and meres >= legio_c - 1:
                     a.legionella = most  # elérte a legionella-hőfokot (akár magától, akár ciklusban)
-                cel, legio = bojler_cel(most, cel_c=float(d.get(CONF_CEL_C) or 55), legionella=bool(d.get(CONF_LEGIO, True)),
+                cel, legio = bojler_cel(most, cel_c=E.beall(d.get(CONF_CEL_C), 55), legionella=bool(d.get(CONF_LEGIO, True)),
                                         legionella_c=legio_c, utolso_legionella=a.legionella)
                 bojler = {"homerseklet": meres, "cel_c": cel, "legionella_ciklus": legio,
                           "legionella_utoljara": dt_util.as_local(a.legionella).isoformat() if a.legionella else None}
                 # 0.4.5: komfort-alsóhatár – ez alatt az ártól függetlenül fűt (amíg el nem éri; futás közben +0,5 °C)
-                komfort = float(d.get(CONF_KOMFORT_C) or 0)
+                komfort = E.beall(d.get(CONF_KOMFORT_C), 0)
                 komfort_kell = bool(komfort) and meres is not None and meres < komfort + (0.5 if a.sajat else 0.0)
                 bojler["komfort_c"] = komfort or None
                 bojler["komfort"] = komfort_kell
                 if meres is not None and d.get(CONF_LITER):
-                    igeny = bojler_igeny_kwh(homerseklet=meres, cel_c=cel, liter=float(d[CONF_LITER]),
-                                             hiszterezis=float(d.get(CONF_HISZT) or 5), fut=a.sajat or komfort_kell,
-                                             cop=float(d.get(CONF_COP) or 1), hatasfok=HATASFOK["bojler"])
+                    igeny = bojler_igeny_kwh(homerseklet=meres, cel_c=cel, liter=E.beall(d[CONF_LITER], 0),
+                                             hiszterezis=E.beall(d.get(CONF_HISZT), 5), fut=a.sajat or komfort_kell,
+                                             cop=E.beall(d.get(CONF_COP), 1), hatasfok=HATASFOK["bojler"])
             if igeny is not None and meres is None:
                 igeny = 0.0 if a.kesz else round(max(igeny - a.kesz_kwh, 0.0), 3)  # fix igény: a leadott levonva
             info[sid] = {"nev": sub.title, "tipus": tipus, "soc": soc, "hatarido": hat, "igeny_kwh": igeny, **bojler}
@@ -372,7 +379,7 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
             else:
                 be = self._kapcsolo(sid)[1] if d.get(CONF_KAPCSOLO) else None
                 megy = be is True or (be is None and sajat)
-                kw_k = self._kw_most.get(sid, float(d.get(CONF_KW) or 0)) if sajat else float(d.get(CONF_KW) or 0)
+                kw_k = self._kw_most.get(sid, E.beall(d.get(CONF_KW), 0)) if sajat else E.beall(d.get(CONF_KW), 0)
             ar_k = _ar_atlag(arak, most - timedelta(seconds=min(dt_s, 900)), most) if dt_s > 0 else _ar_most(arak, most)
             if (kesz := kulso_lepes(a, most, megy, kw_k, ar_k, dt_s, sajat=sajat)) is not None:
                 self._naploz(sid, kesz, arak)
@@ -389,27 +396,36 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if (vak or tuske) and not a.sajat:
                 tilos, kell = True, False
                 info[sid]["vak" if vak else "tuske"] = True
-            eszk.append(Eszkoz(sid, sub.title, tipus, float(d.get(CONF_KW) or 0), igeny, hatarido=hat,
+            eszk.append(Eszkoz(sid, sub.title, tipus, E.beall(d.get(CONF_KW), 0), igeny, hatarido=hat,
                                darabolhato=bool(d.get(CONF_DARABOLHATO, tipus != "fogyaszto")),
                                azonnal=self.azonnal.get(sid, False) or bool(bojler.get("komfort")),
                                min_kw=MIN_TOLTO_KW if tipus == "auto" else None, most_kell=kell, most_tilos=tilos,
                                fazis=ESZK_FAZIS.get(d.get(CONF_ESZK_FAZIS)), elsobbseg=int(d.get(CONF_FONTOSSAG) or 3),
                                # a mért többletből a saját, most menő eszköz fogyasztása már hiányzik: visszakapja
-                               most_megy_kw=self._kw_most.get(sid, float(d.get(CONF_KW) or 0))
+                               most_megy_kw=self._kw_most.get(sid, E.beall(d.get(CONF_KW), 0))
                                if a.sajat and self.vezerles.get(sid) else 0.0))
         # 0.8.0: napszakos alapterhelés és várható napelem-többlet a jövő negyedóráira
         tz = dt_util.get_default_time_zone()
         jovo = [p.tol for p in arak if p.tol >= t0] or [t0 + NEGYED * x for x in range(96)]
         alap_q = EL.alap_negyedek(self._profil, jovo, tz) if self._profil and b.get(CONF_PROFIL, True) else {}
-        alap_kw = float(b.get(CONF_ALAP_KW) or 0)
+        alap_kw = E.beall(b.get(CONF_ALAP_KW), 0)
         elore_t: dict[datetime, float] = {}
-        if b.get(CONF_PV_ELORE) and (pvs := self.hass.states.get(b[CONF_PV_ELORE])) is not None:
-            pv = EL.pv_negyedek(EL.pv_pontok(dict(pvs.attributes)), float(b.get(CONF_PV_SZORZO) or 80) / 100)
-            elore_t = EL.tobblet_elore(pv, alap_q, alap_kw, t0)
+        pv_allapot = None
+        if b.get(CONF_PV_ELORE):
+            pvs = self.hass.states.get(b[CONF_PV_ELORE])
+            pontok_pv = EL.pv_pontok(dict(pvs.attributes)) if pvs is not None and pvs.state not in ("unavailable", "unknown") else []
+            # 1.0.1: a lejárt (nem frissült) vagy régen frissült előrejelzésre nem tervez
+            pv_allapot = EL.pv_friss(pontok_pv, most, utc(pvs.last_updated) if getattr(pvs, "last_updated", None) else None)
+            if pv_allapot == "ok":
+                pv = EL.pv_negyedek(pontok_pv, E.beall(b.get(CONF_PV_SZORZO), 80) / 100)
+                elore_t = EL.tobblet_elore(pv, alap_q, alap_kw, t0)
+            elif pv_allapot != self._pv_jelzes:
+                _LOGGER.warning("A napelem-előrejelzés (%s) nem használható: %s – nélküle tervez", b[CONF_PV_ELORE], pv_allapot)
+            self._pv_jelzes = pv_allapot
         opt: dict[str, Any] = {}
         fn = partial(tervez, arak, most, eszk, korlat_kw=korlat, alap_kw=alap_kw,
                      most_haz_kw=haz_kw, tobblet_kw=tobblet_kw,
-                     tobblet_ar=None if tobblet_ar is None else float(tobblet_ar),
+                     tobblet_ar=tobblet_ar,
                      foglalas=foglalas, fazis_korlat_kw=fazis_korlat, most_fazis_kw=most_fazis,
                      foglalas_f=foglalas_f if fazisos else None, vetel_kw=vetel_kw,
                      optimalizal=bool(b.get(CONF_OPTIMALIZAL, True)), info=opt, alap_q=alap_q or None,
@@ -464,7 +480,7 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
             i["vezerles"] = self.vezerles.get(sid, False)
             if i["tipus"] == "akku":
                 d = self.eszkozok()[sid].data
-                min_soc = float(d.get(CONF_MIN_SOC) or 0)
+                min_soc = E.beall(d.get(CONF_MIN_SOC), 0)
                 i["akku_mod"], i["akku_miert"] = akku_mod(arak, most, i["soc"], min_soc, terv, tobblet_kw)
                 # 0.8.0: gazdaságos merítés – ha ismert a töltöttség és a kapacitás (a töltés, a minimum és a mostani
                 # többlet elsőbbsége marad)
@@ -472,9 +488,9 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         and d.get(CONF_KAPACITAS) and arak):
                     i["akku_mod"], i["akku_miert"] = EL.akku_dontes(
                         {p.tol: p.ar for p in arak if p.ar is not None}, most, soc=i["soc"], min_soc=min_soc,
-                        kapacitas_kwh=float(d[CONF_KAPACITAS]), alap=alap_q, alap_kw=alap_kw, tobblet=elore_t,
-                        tobblet_ar=None if tobblet_ar is None else float(tobblet_ar),
-                        hatasfok=float(d.get(CONF_KORHATASFOK) or 90) / 100, kopas_ft=float(d.get(CONF_KOPAS, 20) or 0))
+                        kapacitas_kwh=E.beall(d[CONF_KAPACITAS], 0), alap=alap_q, alap_kw=alap_kw, tobblet=elore_t,
+                        tobblet_ar=tobblet_ar,
+                        hatasfok=E.beall(d.get(CONF_KORHATASFOK), 90) / 100, kopas_ft=E.beall(d.get(CONF_KOPAS, 20), 0))
             ki[sid] = i
         self._ment()
         diag = {"elavult": sorted(self._elavult), "vak": vak, "tuske": tuske, "tulterheles": tulterheles,
@@ -482,9 +498,11 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "sikertelen": sorted(ki[s]["nev"] for s in self._sikertelen if s in ki),
                 "kapcsolasi_hiba": {ki[s]["nev"]: h for s, h in self._hibak.items() if s in ki}, "optimalizalas": opt,
                 "alap_profil": dict(sorted(self._profil.items())) or None,
+                "pv_elore": pv_allapot,
                 "pv_tobblet_kwh_24h": round(sum(v for q, v in elore_t.items() if q < t0 + timedelta(hours=24)) * 0.25, 2)}
         diag["allapot"] = ("hiba" if vak or tulterheles or diag["kapcsolasi_hiba"]
-                           else "figyelmeztetes" if diag["elavult"] or diag["sikertelen"] or tuske or not arak else "rendben")
+                           else "figyelmeztetes" if diag["elavult"] or diag["sikertelen"] or tuske or not arak
+                           or pv_allapot not in (None, "ok") else "rendben")
         return {"most": most, "forras": forras, "diag": diag, "korlat_kw": korlat, "haz_kw": haz_kw, "tobblet_kw": tobblet_kw,
                 "tobblet_ar": tobblet_ar, "eszkozok": ki, "van_ar": bool(arak), "elavult": sorted(self._elavult)}
 
@@ -524,10 +542,8 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                                                                      no_attributes=True, include_start_time_state=True))
                 pontok = []
                 for s in h.get(eid, []):
-                    try:
-                        pontok.append((s.last_changed, float(s.state) * szor))
-                    except (TypeError, ValueError):
-                        pontok.append((s.last_changed, None))  # nem elérhető: nem fogyaszt
+                    v = E.szam(s.state)
+                    pontok.append((s.last_changed, None if v is None else v * szor))  # nem elérhető: nem fogyaszt
                 reszletes = N.futasok_meresbol(pontok, most)
                 tol_r = min((t for t, _ in pontok), default=most)
                 stat = await inst.async_add_executor_job(
@@ -537,8 +553,8 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 for x in stat.get(eid, []):
                     t = x["start"]
                     t = dt_util.utc_from_timestamp(t) if isinstance(t, (int, float)) else t
-                    if x.get("mean") is not None and t + timedelta(hours=1) <= tol_r:
-                        orak.append((t, float(x["mean"]) * szor))
+                    if (v := E.szam(x.get("mean"))) is not None and t + timedelta(hours=1) <= tol_r:
+                        orak.append((t, v * szor))
                 orasok = N.futasok_orasbol(orak)
             except Exception:  # noqa: BLE001 – a visszatöltés hibája nem állítja meg az ütemezőt
                 _LOGGER.warning("%s: a korábbi futások nem tölthetők vissza (%s)", sub.title, eid, exc_info=True)
@@ -585,7 +601,7 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return eid, st.state == "on", st
         if dom in ("number", "input_number"):
             try:
-                lo = float(st.attributes.get("min") or 0)
+                lo = E.beall(st.attributes.get("min"), 0)
                 # 0 feletti minimumnál a minimumon töltés és a „ki” nem különböztethető meg: nem tudni (nem kézi közbenyúlás)
                 return eid, (float(st.state) > lo) if lo <= 0 else None, st
             except (TypeError, ValueError):
@@ -605,7 +621,7 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return
         if st is None or st.state in ("unavailable", "unknown"):
             return  # 0.5.4: az eszköz nem elérhető vagy az állapota ismeretlen: nem nyúl hozzá (a tervezés megy tovább)
-        kw_most = terv.kw_negyed[0] if terv.most and terv.kw_negyed else float(d.get(CONF_KW) or 0)
+        kw_most = terv.kw_negyed[0] if terv.most and terv.kw_negyed else E.beall(d.get(CONF_KW), 0)
         parancs = lepes(a, most, terv_most=terv.most, kw_most=kw_most if a.sajat else 0.0,
                         darabolhato=bool(d.get(CONF_DARABOLHATO, i["tipus"] != "fogyaszto")),
                         negyedek=len(terv.negyedek), bekapcsolva=be, dt_s=dt_s, van_ar=van_ar)
@@ -630,7 +646,7 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                        "sikertelen_ki": " A kikapcsolás többszöri próbára sem sikerült – kézi bekapcsolásnak veszi.",
                        }.get(a.uzenet or "", "")
         if a.sajat:
-            self._kw_most[sid] = kw_most if terv.most else float(d.get(CONF_KW) or 0)
+            self._kw_most[sid] = kw_most if terv.most else E.beall(d.get(CONF_KW), 0)
         else:
             self._kw_most.pop(sid, None)
         dom = eid.split(".")[0]
@@ -639,7 +655,7 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if dom in ("number", "input_number"):  # régi mód: a töltőáram egyben a be/ki
                 lo = st.attributes.get("min")
                 if parancs == "ki":
-                    if float(lo or 0) > 0 and sid not in self._figyelmeztetve:
+                    if E.beall(lo, 0) > 0 and sid not in self._figyelmeztetve:
                         self._figyelmeztetve.add(sid)
                         _LOGGER.warning("%s: a töltőáram (%s) minimuma %s A – ezzel a töltés nem áll le. Add meg a töltő "
                                         "be/ki kapcsolóját Kapcsolónak, az áramot a Töltőáram mezőben.", i["nev"], eid, lo)

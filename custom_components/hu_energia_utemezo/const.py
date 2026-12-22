@@ -1,7 +1,7 @@
 """Energia-ütemező – állandók."""
 
 DOMAIN = "hu_energia_utemezo"
-VERZIO = "1.0.0"
+VERZIO = "1.0.1"
 ESZKOZ = "eszkoz"  # alárendelt bejegyzés: egy ütemezett eszköz (autótöltő, házi akku, átidőzíthető fogyasztó)
 PLATFORMS = ["sensor", "binary_sensor", "switch"]
 FRISSITES_MP = 60

@@ -36,6 +36,36 @@ def _szam(x: Any) -> float | None:
     return v if math.isfinite(v) else None
 
 
+def _pv(x: Any, oszto: float = 1.0) -> float | None:
+    """1.0.1: előre jelzett termelés kW-ban – a negatív 0, a képtelen (> 1000 kW, nan, inf) érvénytelen."""
+    v = _szam(x)
+    if v is None:
+        return None
+    v = max(v / oszto, 0.0)
+    return v if v <= 1000 else None
+
+
+def _egyedi(ki: list[tuple[datetime, float]]) -> list[tuple[datetime, float]]:
+    """1.0.1: azonos időpontú pontokból egy (az átlaguk) – egy forrás kétszer adott időpont ne számítson kétszer."""
+    tar: dict[datetime, list[float]] = {}
+    for t, v in ki:
+        tar.setdefault(t, []).append(v)
+    return sorted((t, sum(v) / len(v)) for t, v in tar.items())
+
+
+def pv_friss(pontok: list[tuple[datetime, float]], most: datetime, frissitve: datetime | None = None,
+             max_kor: timedelta = timedelta(hours=36)) -> str:
+    """1.0.1: az előrejelzés használható-e. "nincs": nincs pont; "lejart": nincs pont a mostani időponttól előre
+    (az előrejelzés nem frissült); "elavult": a szenzor `max_kor`-nál régebben frissült; "ok"."""
+    if not pontok:
+        return "nincs"
+    if pontok[-1][0] < most - timedelta(hours=1):
+        return "lejart"
+    if frissitve is not None and most - frissitve > max_kor:
+        return "elavult"
+    return "ok"
+
+
 def _negyed(t: datetime) -> datetime:
     return t.replace(minute=t.minute - t.minute % 15, second=0, microsecond=0)
 
@@ -50,29 +80,29 @@ def pv_pontok(attr: dict[str, Any]) -> list[tuple[datetime, float]]:
         lista = attr.get(kulcs)
         if isinstance(lista, list) and lista:
             for p in lista:
-                if isinstance(p, dict) and (t := _ido(p.get("period_start"))) and (v := _szam(p.get("pv_estimate"))) is not None:
-                    ki.append((t, max(v, 0.0)))
+                if isinstance(p, dict) and (t := _ido(p.get("period_start"))) and (v := _pv(p.get("pv_estimate"))) is not None:
+                    ki.append((t, v))
             if ki:
-                return sorted(ki)
+                return _egyedi(ki)
     watts = attr.get("watts")
     if isinstance(watts, dict):
         for k, v in watts.items():
-            if (t := _ido(k)) and (w := _szam(v)) is not None:
-                ki.append((t, max(w, 0.0) / 1000))
+            if (t := _ido(k)) and (w := _pv(v, 1000)) is not None:
+                ki.append((t, w))
         if ki:
-            return sorted(ki)
+            return _egyedi(ki)
     lista = attr.get("forecast")
     if isinstance(lista, list):
         for p in lista:
             if not isinstance(p, dict):
                 continue
             t = _ido(p.get("datetime") or p.get("period_start") or p.get("t"))
-            v = _szam(p.get("kw", p.get("pv_estimate")))
-            if v is None and (w := _szam(p.get("watts", p.get("power")))) is not None:
-                v = w / 1000
+            v = _pv(p.get("kw", p.get("pv_estimate")))
+            if v is None:
+                v = _pv(p.get("watts", p.get("power")), 1000)
             if t and v is not None:
-                ki.append((t, max(v, 0.0)))
-    return sorted(ki)
+                ki.append((t, v))
+    return _egyedi(ki)
 
 
 def pv_negyedek(pontok: list[tuple[datetime, float]], szorzo: float = 1.0) -> dict[datetime, float]:
