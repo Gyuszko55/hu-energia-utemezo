@@ -16,3 +16,15 @@ def terheles_arany(haz_kw: float | None, korlat_kw: float | None, fazis_kw: Iter
     if fazis_korlat_kw:
         aranyok.extend(x / fazis_korlat_kw for x in fazis_kw if x is not None)
     return max(aranyok, default=0.0)
+
+
+def tuske(arany: float, *, tul_elozo: bool, van_elozo: bool, tures: float) -> bool:
+    """0.6.0 (1.1.0: kiemelve): rövid túlterhelési csúcs-e. Csak az első túlterhelt percben, ha legfeljebb `tures`-
+    szeres, és van előző (nem túlterhelt) mérés, amire visszaállhat; ha a következő percben is tart, valódi túlterhelés."""
+    return arany > 1 and not tul_elozo and arany <= tures and van_elozo
+
+
+def fazis_teher(p: float, fazis: int | None) -> list[float]:
+    """Egy eszköz teljesítményének megoszlása a fázisokon: egyfázisú a sajátján, háromfázisú harmadával, az ismeretlen
+    óvatosan mindhármon teljes értékkel."""
+    return [p if fazis is None or fazis == i + 1 else p / 3 if fazis == 0 else 0.0 for i in range(3)]

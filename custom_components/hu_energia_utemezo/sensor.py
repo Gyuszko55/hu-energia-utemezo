@@ -27,7 +27,8 @@ def _tz(t: datetime | None) -> datetime | None:
 async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddEntitiesCallback) -> None:
     koord = entry.runtime_data
     async_add_entities([SzabadTeljesitmeny(koord, "szabad_teljesitmeny")] if koord.korlat_kw() else [])
-    async_add_entities([Allapot(koord, "allapot"), HaviMegtakaritas(koord, "havi_megtakaritas")])
+    async_add_entities([Allapot(koord, "allapot"), HaviMegtakaritas(koord, "havi_megtakaritas"),
+                        Energiamerleg(koord, "energiamerleg")])
     for sid, sub in entry.subentries.items():
         if sub.subentry_type != ESZKOZ:
             continue
@@ -138,6 +139,25 @@ class Allapot(UtemezoEntitas, SensorEntity):
         d = dict(((self.coordinator.data or {}).get("diag") or {}))
         d.pop("allapot", None)
         return d
+
+
+class Energiamerleg(UtemezoEntitas, SensorEntity):
+    """1.1.0: egységes energiamérleg – az állapota a hálózati teljesítmény (+ vétel / − betáplálás), a jellemzői a
+    napelem, az energiatároló (+ töltés / − merítés), a ház, ebből az ütemezett eszközök és az egyéb fogyasztás."""
+
+    _attr_device_class = SensorDeviceClass.POWER
+    _attr_native_unit_of_measurement = "kW"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_suggested_display_precision = 2
+    _attr_icon = "mdi:scale-balance"
+
+    @property
+    def native_value(self) -> float | None:
+        return ((self.coordinator.data or {}).get("merleg") or {}).get("halozat_kw")
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return dict((self.coordinator.data or {}).get("merleg") or {})
 
 
 def _honap_eleje() -> datetime:

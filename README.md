@@ -20,6 +20,8 @@ Sorrend minden percben: védelmi korlát → felhasználói kényszer (Azonnal, 
 
 **Előrejelzések (0.8.0):** a jövő negyedóráiban a ház alapterhelését a **fogyasztási profilból** veszi (a házmérő elmúlt 14 napja, óránként a felső negyedes érték – a korlát szempontjából óvatos), ahol nincs adat, az állandóból. Megadott **napelem-előrejelzésnél** a várható többletet (termelés × óvatosság − alapterhelés) a jövő negyedóráira is számolja: amennyit egy eszköz ebből fedez, az az átvételi áron kerül, így a töltés, a bojler és az energiatároló töltése a várhatóan napos negyedórákra kerül (a Miért-sor írja, mennyi jön várhatóan a napból). Az **energiatároló** csak akkor merít, ha a mostani ár drágább, mint a legolcsóbb visszatöltés (a következő 24 órában, vagy a várható napelem-többlet) a körhatásfokkal és a kopással; ha a tárolt energia kevés, a legdrágább negyedórákra tartogatja.
 
+**Szabályozás és energiamérleg (1.1.0):** bármely eszközhöz megadható teljesítmény-szabályozó (W, kW, A vagy %) és legkisebb teljesítmény – a korláthoz igazítva kisebb teljesítménnyel is megy. Az energiatárolónak külön merítési teljesítménye, töltési és merítési hatásfoka adható. Az *Energiamérleg* szenzor a napelem, az energiatároló, a hálózat és a ház teljesítményét egy mérlegben mutatja (ami nincs mérve, a többiből számolja).
+
 **Közös optimalizálás (0.7.0):** az eszközök a **fontosság** (1–5, eszközönként állítható), azon belül a **sürgősség** (mennyi tartalék negyedóra van a határidőig) szerint kapják a negyedórákat. Bekapcsolt *Közös optimalizálás* mellett (alap) több sorrendet is kipróbál – határidő szerint, a nem megszakíthatókat előre, a nagyobb igényt előre, kevés eszköznél minden sorrendet, utána szomszédos cserékkel javít –, és azt választja, amelyben fontossági szintenként a legkevesebb igény marad ki, azon belül a legolcsóbb. Az összevetést (mohó és választott költség, megtakarítás, kimaradó kWh) az *Állapot* szenzor `optimalizalas` jellemzője mutatja. A tervezés háttérszálon fut.
 
 ## Eszköztípusok
@@ -35,7 +37,7 @@ Sorrend minden percben: védelmi korlát → felhasználói kényszer (Azonnal, 
 
 Következő indulás · Tervezett költség (átlagár, megtakarítás a mostani indításhoz képest, negyedórák) · Miért? · Most menne · Azonnal · Vezérlés · Havi költség (0.9.0) · (energiatárolónál) Energiatároló üzemmód.
 
-Az ütemezőn: Szabad teljesítmény (ha van korlát) · **Állapot** (0.6.0, diagnosztikai: rendben / figyelmeztetés / hiba, az okokkal, a közös optimalizálás összevetésével, a fogyasztási profillal és a várható napelem-többlettel) · Havi megtakarítás (0.9.0).
+Az ütemezőn: Szabad teljesítmény (ha van korlát) · Energiamérleg (1.1.0) · **Állapot** (0.6.0, diagnosztikai: rendben / figyelmeztetés / hiba, az okokkal, a közös optimalizálás összevetésével, a fogyasztási profillal és a várható napelem-többlettel) · Havi megtakarítás (0.9.0).
 
 Szolgáltatás: `hu_energia_utemezo.terv` (csak válasz) – minden eszköz terve negyedórákkal, futásnapló, napi és havi összesítés, az ütemező állapota.
 

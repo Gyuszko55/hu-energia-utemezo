@@ -24,7 +24,10 @@
           "optimalizalas": "Közös optimalizálás",
           "alap_profil": "Fogyasztási profil",
           "pv_elorejelzes": "Napelem-előrejelzés",
-          "pv_szorzo": "Előrejelzés óvatossága"
+          "pv_szorzo": "Előrejelzés óvatossága",
+          "pv_teljesitmeny": "Napelem termelése (most)",
+          "akku_teljesitmeny": "Energiatároló teljesítménye (most)",
+          "akku_tolt_pozitiv": "Az energiatároló-mérő töltéskor pozitív"
         },
         "data_description": {
           "argorbe": "A villanyfiók Árgörbe szenzora (Rezsikövető 2.6.0+).",
@@ -40,7 +43,10 @@
           "optimalizalas": "Több sorrendet is kipróbál, és azt választja, amelyben a legkevesebb igény marad ki, azon belül a legolcsóbb. Kikapcsolva fontosság és sürgősség szerinti sorrend (mohó).",
           "alap_profil": "A házmérő elmúlt 14 napjából napszakonként számolja az alapterhelést (óránként a felső negyedes értéket); ahol nincs elég adat, a fenti állandót.",
           "pv_elorejelzes": "Nem kötelező: termelés-előrejelző szenzor (Solcast, Open-Meteo Solar Forecast vagy hasonló, a jellemzőiben órás/félórás görbével). Ebből a várhatóan napos negyedórákra teszi a töltést, a bojlert és az energiatároló töltését.",
-          "pv_szorzo": "Az előrejelzett termelés ennyi százalékával számol (az előrejelzés gyakran túlbecsül)."
+          "pv_szorzo": "Az előrejelzett termelés ennyi százalékával számol (az előrejelzés gyakran túlbecsül).",
+          "pv_teljesitmeny": "Nem kötelező: az energiamérleghez (W vagy kW).",
+          "akku_teljesitmeny": "Nem kötelező: az energiamérleghez (W vagy kW).",
+          "akku_tolt_pozitiv": "Kapcsold ki, ha a mérő merítéskor mutat pozitív értéket."
         }
       }
     }
@@ -68,7 +74,10 @@
           "optimalizalas": "Közös optimalizálás",
           "alap_profil": "Fogyasztási profil",
           "pv_elorejelzes": "Napelem-előrejelzés",
-          "pv_szorzo": "Előrejelzés óvatossága"
+          "pv_szorzo": "Előrejelzés óvatossága",
+          "pv_teljesitmeny": "Napelem termelése (most)",
+          "akku_teljesitmeny": "Energiatároló teljesítménye (most)",
+          "akku_tolt_pozitiv": "Az energiatároló-mérő töltéskor pozitív"
         },
         "data_description": {
           "vetel": "Ha napelemes vagy: a hálózatból most vett teljesítmény. Ebből tudja, mennyit fedez a nap a menő eszközből, ha a többlet nulla – így nem kapcsol ki-be.",
@@ -79,7 +88,10 @@
           "optimalizalas": "Több sorrendet is kipróbál, és azt választja, amelyben a legkevesebb igény marad ki, azon belül a legolcsóbb. Kikapcsolva fontosság és sürgősség szerinti sorrend (mohó).",
           "alap_profil": "A házmérő elmúlt 14 napjából napszakonként számolja az alapterhelést (óránként a felső negyedes értéket); ahol nincs elég adat, a fenti állandót.",
           "pv_elorejelzes": "Nem kötelező: termelés-előrejelző szenzor (Solcast, Open-Meteo Solar Forecast vagy hasonló, a jellemzőiben órás/félórás görbével). Ebből a várhatóan napos negyedórákra teszi a töltést, a bojlert és az energiatároló töltését.",
-          "pv_szorzo": "Az előrejelzett termelés ennyi százalékával számol (az előrejelzés gyakran túlbecsül)."
+          "pv_szorzo": "Az előrejelzett termelés ennyi százalékával számol (az előrejelzés gyakran túlbecsül).",
+          "pv_teljesitmeny": "Nem kötelező: az energiamérleghez (W vagy kW).",
+          "akku_teljesitmeny": "Nem kötelező: az energiamérleghez (W vagy kW).",
+          "akku_tolt_pozitiv": "Kapcsold ki, ha a mérő merítéskor mutat pozitív értéket."
         }
       }
     }
@@ -126,7 +138,12 @@
             "teljesitmeny_szenzor": "Teljesítmény-szenzor (nem kötelező)",
             "fontossag": "Fontosság",
             "kor_hatasfok": "Körhatásfok",
-            "kopas_ft": "Kopás"
+            "kopas_ft": "Kopás",
+            "szabalyozo_entitas": "Teljesítmény-szabályozó (nem kötelező)",
+            "min_kw": "Legkisebb teljesítmény",
+            "max_kisuto_kw": "Legnagyobb merítési teljesítmény",
+            "tolt_hatasfok": "Töltés hatásfoka",
+            "kisut_hatasfok": "Merítés hatásfoka"
           },
           "data_description": {
             "teljesitmeny_kw": "Amennyit menet közben a hálózatból vesz.",
@@ -142,7 +159,12 @@
             "teljesitmeny_szenzor": "Az eszköz mért teljesítménye (W vagy kW), pl. az okos konnektoré. Ebből látja, hogy a gép megy – akkor is, ha nem az ütemező indította –, és ebből számolja a fogyasztását. Nélküle a kapcsoló állapotából és a névleges teljesítményből becsül.",
             "fontossag": "1 = a legfontosabb, 5 = a legkevésbé. Ha nem fér el minden, a fontosabb kapja előbb a negyedórákat; azonos fontosságnál a sürgősebb.",
             "kor_hatasfok": "Töltés + merítés együttes hatásfoka (tipikusan 85–95 %).",
-            "kopas_ft": "A merítés kopási költsége kWh-nként (az akku ára ÷ élettartam alatti kWh; tipikusan 15–60 Ft). Csak akkor merít, ha az áram drágább, mint a visszatöltés a veszteséggel és a kopással."
+            "kopas_ft": "A merítés kopási költsége kWh-nként (az akku ára ÷ élettartam alatti kWh; tipikusan 15–60 Ft). Csak akkor merít, ha az áram drágább, mint a visszatöltés a veszteséggel és a kopással.",
+            "szabalyozo_entitas": "Number-entitás, amellyel az eszköz teljesítménye állítható (W, kW, A vagy %), pl. energiatároló töltési teljesítménye, fűtőpatron. Megadva megszakítható eszköznél a korlát szerint kisebb teljesítménnyel is mehet; a be/ki a Kapcsolóval megy.",
+            "min_kw": "Ennél kisebb teljesítménnyel nem indítja (autótöltő: 1,4 kW = 6 A). Üresen: autónál 1,4 kW, máshol a szabályozó legkisebb értéke.",
+            "max_kisuto_kw": "Az inverter merítési korlátja. A tárolt energiát negyedóránként legfeljebb ennyivel osztja ki; üresen: nincs korlát.",
+            "tolt_hatasfok": "Nem kötelező: a töltés és a merítés hatásfoka külön (megadva mindkettőt, a körhatásfok helyett a szorzatuk számít).",
+            "kisut_hatasfok": "Nem kötelező: a tárolt energia ennyi százaléka jut a házba."
           }
         }
       },
@@ -152,7 +174,8 @@
         "aram_min": "Ennek a töltőáram-entitásnak a minimuma 0-nál nagyobb, ezzel a töltés nem állítható le. Kapcsolónak a töltő be/ki kapcsolóját add meg, az áramot a Töltőáram mezőben.",
         "komfort": "A komfort-alsóhatár legyen kisebb a célhőmérsékletnél.",
         "nev_foglalt": "Ilyen nevű eszköz már van – adj másik nevet.",
-        "nev_ures": "Adj nevet az eszköznek."
+        "nev_ures": "Adj nevet az eszköznek.",
+        "szabalyozo_kapcsolo": "A szabályozó mellé be/ki kapcsoló is kell a Kapcsoló mezőben."
       },
       "abort": {
         "reconfigure_successful": "Elmentve."
@@ -218,6 +241,9 @@
       },
       "havi_megtakaritas": {
         "name": "Havi megtakarítás"
+      },
+      "energiamerleg": {
+        "name": "Energiamérleg"
       }
     },
     "binary_sensor": {

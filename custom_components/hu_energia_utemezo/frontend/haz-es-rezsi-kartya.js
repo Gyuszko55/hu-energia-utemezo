@@ -24,7 +24,8 @@
  * kep: /hu_energia_utemezo/haz.jpg       # fotó a házrajz helyett (nem kötelező)
  * teljes: true                          # önálló dashboard (panel nézet): teljes magasság, középre igazítva
  */
-const VERZIO = "1.10.0";
+const VERZIO = "1.11.0";
+/* 1.11.0: energiamérleg sor (Energia-ütemező 1.1.0+): hálózat, napelem, energiatároló, ház */
 /* 1.10.0: megtakarítás a napi átlagárhoz képest (negatív: drágább volt) */
 const megt = (x) => x == null ? null : x >= 0.5 ? `${Math.round(x)} Ft megtakarítás` : x <= -0.5 ? `${Math.round(-x)} Ft-tal drágább az átlagnál` : null;
 const ALLAPOT = { rendben: "rendben", figyelmeztetes: "figyelmeztetés", hiba: "hiba" };
@@ -761,6 +762,16 @@ class EnergiaKozpontKartya extends HTMLElement {
           if (o && o.proba > 1) r.push({ c: "Közös optimalizálás", e: o.javitott ? (o.megtakaritas_ft >= 0.5 ? `${ft(o.megtakaritas_ft)} olcsóbb` : "kevesebb marad ki") : "a mohó terv a legjobb",
             al: `${o.proba} sorrendet próbált · mohó ${ft(o.moho_ft)}${o.moho_hiany_kwh ? `, ${szam(o.moho_hiany_kwh, 1)} kWh kimaradna` : ""}`, jo: o.javitott });
           if (al.pv_tobblet_kwh_24h) r.push({ c: "Várható napelem-többlet", e: `${szam(al.pv_tobblet_kwh_24h, 1)} kWh`, al: "a következő 24 órában (előrejelzés)" });
+        }
+        const m = u.merleg; /* 1.11.0: egységes energiamérleg */
+        if (m && m.teljes && m.halozat_kw != null) {
+          const h = m.halozat_kw;
+          const resz = [m.pv_kw ? `napelem ${szam(m.pv_kw, 2)} kW` : null,
+            m.akku_kw ? `tároló ${m.akku_kw > 0 ? "tölt" : "merít"} ${szam(Math.abs(m.akku_kw), 2)} kW` : null,
+            m.haz_kw != null ? `ház ${szam(m.haz_kw, 2)} kW${m.utemezett_kw ? ` (ütemezett ${szam(m.utemezett_kw, 2)})` : ""}` : null,
+            m.onellatas_szazalek != null && m.pv_kw ? `önellátás ${Math.round(m.onellatas_szazalek)} %` : null].filter(Boolean);
+          r.push({ c: "Energiamérleg", e: Math.abs(h) < 0.005 ? "hálózat 0 kW" : h > 0 ? `vétel ${szam(h, 2)} kW` : `betáplálás ${szam(-h, 2)} kW`,
+            al: resz.join(" · ") || null });
         }
         eszkSorok(sor, true);
         if (this._hass.user?.is_admin) r.push({ gombok: [{ urlap: "uj", nev: "Eszköz hozzáadása", ikon: "mdi:plus-circle-outline", sugo: "autó, energiatároló, bojler, fogyasztó" }] });
