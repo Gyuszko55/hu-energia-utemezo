@@ -20,7 +20,7 @@ from .const import (
     CONF_HOMERO, CONF_LITER, CONF_CEL_C, CONF_HISZT, CONF_LEGIO, CONF_LEGIO_C, CONF_COP,
     CONF_ESZK_FAZIS, CONF_HAZ_L, CONF_KOMFORT_C, CONF_VETEL, ESZK_FAZIS, TIPUSOK, CONF_ELAVULT, ELAVULT_PERC, CONF_HAZ_I, CONF_TARTALEK, CONF_OPTIMALIZAL, CONF_FONTOSSAG, CONF_PV_ELORE, CONF_PV_SZORZO, CONF_PROFIL, CONF_KOPAS, CONF_KORHATASFOK,
     CONF_SZABALYOZO, CONF_MIN_KW, CONF_KISUTO_KW, CONF_TOLT_HATASFOK, CONF_KISUT_HATASFOK, CONF_PV_TELJ, CONF_AKKU_TELJ,
-    CONF_AKKU_TOLT_POZ,
+    CONF_AKKU_TOLT_POZ, CONF_EGZAKT, CONF_RUGALMASSAG, RUGALMASSAG, CONF_INDITAS_FT, INDITAS_FT,
 )
 
 
@@ -55,6 +55,7 @@ def _fo_sema(r: dict[str, Any]) -> vol.Schema:
         _opc(CONF_PV_TELJ, r): EntitySelector(EntitySelectorConfig(domain="sensor", device_class="power")),
         _opc(CONF_AKKU_TELJ, r): EntitySelector(EntitySelectorConfig(domain="sensor", device_class="power")),
         vol.Required(CONF_AKKU_TOLT_POZ, default=r.get(CONF_AKKU_TOLT_POZ, True)): BooleanSelector(),
+        vol.Required(CONF_EGZAKT, default=r.get(CONF_EGZAKT, False)): BooleanSelector(),
     })
 
 
@@ -195,6 +196,10 @@ class EszkozFlow(ConfigSubentryFlow):
         mezok[vol.Optional(CONF_HATARIDO, default=r.get(CONF_HATARIDO, "17:00:00" if t == "bojler" else "07:00:00"))] = TimeSelector()
         mezok[vol.Optional(CONF_DARABOLHATO, default=r.get(CONF_DARABOLHATO, t != "fogyaszto"))] = BooleanSelector()
         mezok[vol.Optional(CONF_FONTOSSAG, default=r.get(CONF_FONTOSSAG, 3))] = _szam(1, 5, 1)
+        mezok[vol.Optional(CONF_RUGALMASSAG, default=r.get(CONF_RUGALMASSAG, "nagy"))] = SelectSelector(SelectSelectorConfig(
+            options=list(RUGALMASSAG), mode=SelectSelectorMode.LIST, translation_key="rugalmassag"))
+        if t != "fogyaszto" or r.get(CONF_DARABOLHATO):
+            mezok[vol.Optional(CONF_INDITAS_FT, default=r.get(CONF_INDITAS_FT, INDITAS_FT.get(t, 0.0)))] = _szam(0, 100, 1, "Ft")
         mezok[_opc(CONF_KAPCSOLO, r)] = EntitySelector(EntitySelectorConfig(domain=["switch", "input_boolean", "number", "input_number", "button", "input_button"]))
         mezok[_opc(CONF_MERES, r)] = EntitySelector(EntitySelectorConfig(domain="sensor", device_class="power"))
         fo = {**self._get_entry().data, **self._get_entry().options}

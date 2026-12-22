@@ -24,7 +24,8 @@
  * kep: /hu_energia_utemezo/haz.jpg       # fotó a házrajz helyett (nem kötelező)
  * teljes: true                          # önálló dashboard (panel nézet): teljes magasság, középre igazítva
  */
-const VERZIO = "1.12.0";
+const VERZIO = "1.13.0";
+/* 1.13.0: kísérleti egzakt összevetés sora (Energia-ütemező 1.3.0+) */
 /* 1.12.0: előrejelzés pontossága (Energia-ütemező 1.2.0+) */
 /* 1.11.0: energiamérleg sor (Energia-ütemező 1.1.0+): hálózat, napelem, energiatároló, ház */
 /* 1.10.0: megtakarítás a napi átlagárhoz képest (negatív: drágább volt) */
@@ -764,6 +765,11 @@ class EnergiaKozpontKartya extends HTMLElement {
             al: `${o.proba} sorrendet próbált · mohó ${ft(o.moho_ft)}${o.moho_hiany_kwh ? `, ${szam(o.moho_hiany_kwh, 1)} kWh kimaradna` : ""}`, jo: o.javitott });
           if (al.pv_tobblet_kwh_24h) r.push({ c: "Várható napelem-többlet", e: `${szam(al.pv_tobblet_kwh_24h, 1)} kWh`, al: "a következő 24 órában (előrejelzés)" });
         }
+        const ez = al?.egzakt; /* 1.13.0: kísérleti egzakt (MILP) összevetés */
+        if (ez) r.push({ c: "Egzakt összevetés", e: ez.allapot === "nem_elerheto" ? "nem elérhető" : ez.allapot === "hiba" ? "hiba"
+            : ez.egzakt_hiany_kwh < ez.heurisztika_hiany_kwh - 0.05 ? `${szam(ez.heurisztika_hiany_kwh - ez.egzakt_hiany_kwh, 1)} kWh-val kevesebb maradna ki`
+            : ez.kulonbseg_ft >= 0.5 ? `${ft(ez.kulonbseg_ft)} olcsóbb lehetne` : "a használt terv optimális",
+          al: ez.ido_s != null ? `kísérleti, nem vezérel · ${ez.ido.slice(11, 16)} · ${szam(ez.ido_s, 1)} mp` : "kísérleti, nem vezérel", jo: ez.kulonbseg_ft < 0.5 });
         const pp = al?.pv_pontossag, fp = al?.profil_pontossag; /* 1.12.0: előrejelzés és tény */
         if (pp?.arany != null) r.push({ c: "Napelem-előrejelzés pontossága", e: `tény ${Math.round(pp.arany * 100)} %`,
           al: `az előrejelzéshez képest · ${pp.napok} nap, ${szam(pp.teny_kwh, 1)} / ${szam(pp.elore_kwh, 1)} kWh · átl. eltérés ${Math.round(pp.mae_szazalek)} %`, jo: Math.abs(pp.arany - 1) < 0.15 });

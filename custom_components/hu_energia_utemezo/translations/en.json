@@ -27,7 +27,8 @@
           "pv_szorzo": "Forecast caution",
           "pv_teljesitmeny": "Solar production (now)",
           "akku_teljesitmeny": "Battery power (now)",
-          "akku_tolt_pozitiv": "Battery meter positive when charging"
+          "akku_tolt_pozitiv": "Battery meter positive when charging",
+          "egzakt_osszevetes": "Experimental exact comparison"
         },
         "data_description": {
           "argorbe": "The electricity account's price curve sensor (Rezsikövető 2.6.0+).",
@@ -46,7 +47,8 @@
           "pv_szorzo": "Uses this percentage of the forecast production (forecasts often overestimate).",
           "pv_teljesitmeny": "Optional: for the energy balance (W or kW).",
           "akku_teljesitmeny": "Optional: for the energy balance (W or kW).",
-          "akku_tolt_pozitiv": "Turn off if the meter is positive while discharging."
+          "akku_tolt_pozitiv": "Turn off if the meter is positive while discharging.",
+          "egzakt_osszevetes": "Every 15 minutes also plans the same with an exact mathematical optimiser (MILP) and compares it with the plan in use in the Status sensor (cost, unmet energy). Does not control anything. Needs the scipy package – installed once when enabled (about 40 MB)."
         }
       }
     }
@@ -77,7 +79,8 @@
           "pv_szorzo": "Forecast caution",
           "pv_teljesitmeny": "Solar production (now)",
           "akku_teljesitmeny": "Battery power (now)",
-          "akku_tolt_pozitiv": "Battery meter positive when charging"
+          "akku_tolt_pozitiv": "Battery meter positive when charging",
+          "egzakt_osszevetes": "Experimental exact comparison"
         },
         "data_description": {
           "vetel": "With solar: the power drawn from the grid now. Used to tell how much of a running device the sun covers when the surplus is zero, so it does not toggle.",
@@ -91,7 +94,8 @@
           "pv_szorzo": "Uses this percentage of the forecast production (forecasts often overestimate).",
           "pv_teljesitmeny": "Optional: for the energy balance (W or kW).",
           "akku_teljesitmeny": "Optional: for the energy balance (W or kW).",
-          "akku_tolt_pozitiv": "Turn off if the meter is positive while discharging."
+          "akku_tolt_pozitiv": "Turn off if the meter is positive while discharging.",
+          "egzakt_osszevetes": "Every 15 minutes also plans the same with an exact mathematical optimiser (MILP) and compares it with the plan in use in the Status sensor (cost, unmet energy). Does not control anything. Needs the scipy package – installed once when enabled (about 40 MB)."
         }
       }
     }
@@ -143,7 +147,9 @@
             "min_kw": "Minimum power",
             "max_kisuto_kw": "Maximum discharge power",
             "tolt_hatasfok": "Charge efficiency",
-            "kisut_hatasfok": "Discharge efficiency"
+            "kisut_hatasfok": "Discharge efficiency",
+            "rugalmassag": "Flexibility",
+            "inditas_ft": "Cost per start"
           },
           "data_description": {
             "teljesitmeny_kw": "Power drawn from the grid while running.",
@@ -164,7 +170,9 @@
             "min_kw": "Never starts below this power (EV charger: 1.4 kW = 6 A). Empty: 1.4 kW for an EV, otherwise the setpoint's minimum.",
             "max_kisuto_kw": "The inverter's discharge limit. Stored energy is allotted at most this much per quarter hour; empty: no limit.",
             "tolt_hatasfok": "Optional: separate charge and discharge efficiency (with both set, their product replaces the round-trip efficiency).",
-            "kisut_hatasfok": "Optional: this share of the stored energy reaches the house."
+            "kisut_hatasfok": "Optional: this share of the stored energy reaches the house.",
+            "rugalmassag": "How freely it can be postponed: high = only the price matters; medium / low = runs earlier when the difference is small (an earlier quarter gets a 1 / 4 Ft/kWh advantage per hour).",
+            "inditas_ft": "Each new start counts as this many Ft – fewer on/off cycles when the difference is small (0 = only the price matters)."
           }
         }
       },
@@ -203,6 +211,13 @@
         "l1": "L1",
         "l2": "L2",
         "l3": "L3"
+      }
+    },
+    "rugalmassag": {
+      "options": {
+        "nagy": "High (price only)",
+        "kozepes": "Medium",
+        "kicsi": "Low (prefer earlier)"
       }
     }
   },

@@ -140,3 +140,17 @@ async def test_diagnosztika_es_eltavolitas(hass: HomeAssistant) -> None:
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
     assert await hass.config_entries.async_remove(entry.entry_id)
+
+
+async def test_egzakt_osszevetes(hass: HomeAssistant) -> None:
+    """1.3.0: bekapcsolt kísérleti összevetésnél a háttérben lefut az egzakt tervező, és az Állapot jellemzőjébe kerül."""
+    pytest.importorskip("scipy")
+    entry = _entry(egzakt_osszevetes=True)
+    await _beallit(hass, entry)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    reg = er.async_get(hass)
+    allapot = next(e.entity_id for e in er.async_entries_for_config_entry(reg, entry.entry_id) if e.translation_key == "allapot")
+    egz = hass.states.get(allapot).attributes["egzakt"]
+    assert egz["allapot"] == "optimalis" and egz["egzakt_ft"] <= egz["heurisztika_ft"] + 0.05

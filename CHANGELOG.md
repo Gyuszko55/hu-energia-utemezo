@@ -1,5 +1,15 @@
 # Változásnapló
 
+## 1.3.0 – 2026-12-22
+
+Fejlett optimalizálás – a külső kódértékelés ütemtervének negyedik szakasza.
+
+- **Kísérleti egzakt tervező (MILP, `motor/egzakt.py`):** vegyes egészértékű lineáris programként egyszerre tervez minden eszközt – fontossági szintenként a kimaradó energia, azon belül a költség, a napelem-többlet, az indítások és a késleltetés, a korlát és a fázisok mellett, szabályozható és nem megszakítható eszközzel is. A *Kísérleti egzakt összevetés* beállítással 15 percenként, háttérszálon (legfeljebb 10 mp) megtervezi ugyanazt, és az *Állapot* szenzor `egzakt` jellemzőjében összeveti a használt (heurisztikus) tervvel. **Nem vezérel.** A scipy csomagot igényli – csak bekapcsoláskor telepíti, a Home Assistant követelmény-kezelőjével. A kártya (1.13.0) a tervezőben mutatja.
+- **Mit mutatott:** véletlen 10 eszközös, háromfázisú szimulációkban az egzakt terv 4–12 %-kal olcsóbb volt, és két esetben kevesebb igény maradt ki – az összevetés tehát valódi tartalékot mutat; hogy a vezérlésbe kerüljön-e, az élő adatok alapján dönthető el.
+- **Rugalmasság** eszközönként (nagy / közepes / kicsi): a kevésbé rugalmas eszköz inkább előbb fut, ha a különbség kicsi (óránként 1 / 4 Ft/kWh-nyi előny a korábbinak).
+- **Kevesebb kapcsolás:** *indításonkénti költség* eszközönként (alapból autó és energiatároló 5 Ft, bojler 2 Ft): a darabolható eszköz a negyedórákat az indítás költségével választja, így egy összefüggő futást választ sok apró helyett, ha a különbség kicsi; a most menő folytatása nem új indítás. A közös optimalizálás pontszáma is számol vele (a kiírt költség a valódi).
+- **Orákulum-tesztek:** kis feladatokon teljes kereséssel ellenőrizve, hogy az egzakt tervező optimális, és a heurisztika sem jobb nála; véletlen helyzetekben, hogy az egzakt terv is betartja a korlátot, a fázisokat, a határidőt és a legkisebb teljesítményt. 283 egység- és 10 integrációs teszt.
+
 ## 1.2.0 – 2026-12-22
 
 Prediktív energiagazdálkodás – a külső kódértékelés ütemtervének harmadik szakasza.
