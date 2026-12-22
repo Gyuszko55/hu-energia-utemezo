@@ -38,7 +38,7 @@ jobs:
         with:
           python-version: "3.13"
       # homeassistant: the coordinator tests import it (without it they are skipped)
-      - run: pip install pytest homeassistant
+      - run: pip install pytest hypothesis homeassistant
       - run: python -m pytest -q -rs tests
 
   # 1.0.0: integrációs tesztek valódi (tesztkörnyezeti) Home Assistanttal – a legrégebbi támogatott és a legújabb
