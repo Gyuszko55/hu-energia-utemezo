@@ -24,7 +24,10 @@
           "optimalizalas": "Joint optimisation",
           "alap_profil": "Consumption profile",
           "pv_elorejelzes": "Solar forecast",
-          "pv_szorzo": "Forecast caution"
+          "pv_szorzo": "Forecast caution",
+          "pv_teljesitmeny": "Solar production (now)",
+          "akku_teljesitmeny": "Battery power (now)",
+          "akku_tolt_pozitiv": "Battery meter positive when charging"
         },
         "data_description": {
           "argorbe": "The electricity account's price curve sensor (Rezsikövető 2.6.0+).",
@@ -40,7 +43,10 @@
           "optimalizalas": "Tries several orders and picks the one with the least unmet demand, then the cheapest. Off: greedy order by importance and urgency.",
           "alap_profil": "Base load per hour of day from the last 14 days of the house meter (upper-quartile value); the constant above where data is missing.",
           "pv_elorejelzes": "Optional: PV forecast sensor (Solcast, Open-Meteo Solar Forecast or similar, with an hourly/half-hourly curve in its attributes). Charging, the boiler and battery charging go to the expected sunny quarters.",
-          "pv_szorzo": "Uses this percentage of the forecast production (forecasts often overestimate)."
+          "pv_szorzo": "Uses this percentage of the forecast production (forecasts often overestimate).",
+          "pv_teljesitmeny": "Optional: for the energy balance (W or kW).",
+          "akku_teljesitmeny": "Optional: for the energy balance (W or kW).",
+          "akku_tolt_pozitiv": "Turn off if the meter is positive while discharging."
         }
       }
     }
@@ -68,7 +74,10 @@
           "optimalizalas": "Joint optimisation",
           "alap_profil": "Consumption profile",
           "pv_elorejelzes": "Solar forecast",
-          "pv_szorzo": "Forecast caution"
+          "pv_szorzo": "Forecast caution",
+          "pv_teljesitmeny": "Solar production (now)",
+          "akku_teljesitmeny": "Battery power (now)",
+          "akku_tolt_pozitiv": "Battery meter positive when charging"
         },
         "data_description": {
           "vetel": "With solar: the power drawn from the grid now. Used to tell how much of a running device the sun covers when the surplus is zero, so it does not toggle.",
@@ -79,7 +88,10 @@
           "optimalizalas": "Tries several orders and picks the one with the least unmet demand, then the cheapest. Off: greedy order by importance and urgency.",
           "alap_profil": "Base load per hour of day from the last 14 days of the house meter (upper-quartile value); the constant above where data is missing.",
           "pv_elorejelzes": "Optional: PV forecast sensor (Solcast, Open-Meteo Solar Forecast or similar, with an hourly/half-hourly curve in its attributes). Charging, the boiler and battery charging go to the expected sunny quarters.",
-          "pv_szorzo": "Uses this percentage of the forecast production (forecasts often overestimate)."
+          "pv_szorzo": "Uses this percentage of the forecast production (forecasts often overestimate).",
+          "pv_teljesitmeny": "Optional: for the energy balance (W or kW).",
+          "akku_teljesitmeny": "Optional: for the energy balance (W or kW).",
+          "akku_tolt_pozitiv": "Turn off if the meter is positive while discharging."
         }
       }
     }
@@ -126,7 +138,12 @@
             "teljesitmeny_szenzor": "Power sensor (optional)",
             "fontossag": "Importance",
             "kor_hatasfok": "Round-trip efficiency",
-            "kopas_ft": "Wear cost"
+            "kopas_ft": "Wear cost",
+            "szabalyozo_entitas": "Power setpoint (optional)",
+            "min_kw": "Minimum power",
+            "max_kisuto_kw": "Maximum discharge power",
+            "tolt_hatasfok": "Charge efficiency",
+            "kisut_hatasfok": "Discharge efficiency"
           },
           "data_description": {
             "teljesitmeny_kw": "Power drawn from the grid while running.",
@@ -142,7 +159,12 @@
             "teljesitmeny_szenzor": "The device's measured power (W or kW), e.g. from a smart plug. Used to see that it is running – also when not started by the scheduler – and to count its consumption. Without it, the switch state and the rated power are used.",
             "fontossag": "1 = most important, 5 = least. When not everything fits, the more important device gets quarters first; equal importance: the more urgent.",
             "kor_hatasfok": "Charge + discharge efficiency (typically 85–95 %).",
-            "kopas_ft": "Battery wear per discharged kWh (price ÷ lifetime kWh; typically 15–60 HUF). Discharges only when electricity costs more than recharging with losses and wear."
+            "kopas_ft": "Battery wear per discharged kWh (price ÷ lifetime kWh; typically 15–60 HUF). Discharges only when electricity costs more than recharging with losses and wear.",
+            "szabalyozo_entitas": "A number entity that sets the device's power (W, kW, A or %), e.g. a battery's charge power or an immersion heater. With it, an interruptible device may run at lower power to fit the limit; on/off still goes through the Switch.",
+            "min_kw": "Never starts below this power (EV charger: 1.4 kW = 6 A). Empty: 1.4 kW for an EV, otherwise the setpoint's minimum.",
+            "max_kisuto_kw": "The inverter's discharge limit. Stored energy is allotted at most this much per quarter hour; empty: no limit.",
+            "tolt_hatasfok": "Optional: separate charge and discharge efficiency (with both set, their product replaces the round-trip efficiency).",
+            "kisut_hatasfok": "Optional: this share of the stored energy reaches the house."
           }
         }
       },
@@ -152,7 +174,8 @@
         "aram_min": "This charging current entity cannot go below a value above 0, so it cannot stop charging. Use the charger's on/off switch as Switch and put the current entity in Charging current.",
         "komfort": "The comfort minimum must be below the target temperature.",
         "nev_foglalt": "A device with this name already exists – choose another name.",
-        "nev_ures": "Give the device a name."
+        "nev_ures": "Give the device a name.",
+        "szabalyozo_kapcsolo": "A setpoint also needs an on/off switch in the Switch field."
       },
       "abort": {
         "reconfigure_successful": "Saved."
@@ -218,6 +241,9 @@
       },
       "havi_megtakaritas": {
         "name": "Monthly savings"
+      },
+      "energiamerleg": {
+        "name": "Energy balance"
       }
     },
     "binary_sensor": {

@@ -1,7 +1,7 @@
 """Energia-ütemező – állandók."""
 
 DOMAIN = "hu_energia_utemezo"
-VERZIO = "1.0.1"
+VERZIO = "1.1.0"
 ESZKOZ = "eszkoz"  # alárendelt bejegyzés: egy ütemezett eszköz (autótöltő, házi akku, átidőzíthető fogyasztó)
 PLATFORMS = ["sensor", "binary_sensor", "switch"]
 FRISSITES_MP = 60
@@ -30,6 +30,10 @@ PROFIL_NAP = 14
 ALAPERTEK_FO = {"elavult_perc": 10, "tartalek_szazalek": 0, "optimalizalas": True, "alap_profil": True, "pv_szorzo": 80}
 ALAPERTEK_ESZKOZ = {"fontossag": 3}
 ALAPERTEK_AKKU = {"kor_hatasfok": 90, "kopas_ft": 20}  # ennyi nap óránkénti statisztikájából
+# 1.1.0: egységes energiamérleg (választható mérők)
+CONF_PV_TELJ = "pv_teljesitmeny"  # a napelem pillanatnyi termelése (W vagy kW)
+CONF_AKKU_TELJ = "akku_teljesitmeny"  # az energiatároló teljesítménye (W vagy kW)
+CONF_AKKU_TOLT_POZ = "akku_tolt_pozitiv"  # az energiatároló-mérő töltéskor pozitív (különben merítéskor)
 TUSKE_ARANY = 1.2  # 0.6.0: egyperces túllépést eddig tűr (a kismegszakító hőkioldója ennél jóval lassabb)
 
 CONF_TIPUS = "tipus"  # auto | akku | fogyaszto
@@ -55,6 +59,12 @@ CONF_KOMFORT_C = "komfort_c"  # 0.4.5: ez alatt az ártól függetlenül fűt
 CONF_MERES = "teljesitmeny_szenzor"  # 0.5.0: az eszköz mért teljesítménye (W vagy kW) – ebből látja, hogy megy
 CONF_ESZK_FAZIS = "eszkoz_fazis"  # 0.4.5: 3f | l1 | l2 | l3 (csak 3 fázisú háznál)
 ESZK_FAZIS = {"3f": 0, "l1": 1, "l2": 2, "l3": 3}
+# 1.1.0: általános teljesítményszabályozás és az energiatároló külön töltési/merítési adatai
+CONF_SZABALYOZO = "szabalyozo_entitas"  # number: teljesítmény (W, kW), áram (A) vagy % – az autónál a töltőáram mező
+CONF_MIN_KW = "min_kw"  # a szabályozott teljesítmény alsó határa (autótöltő: 1,4 kW = 6 A)
+CONF_KISUTO_KW = "max_kisuto_kw"  # energiatároló: legnagyobb merítési teljesítmény (a töltési a teljesítmény mező)
+CONF_TOLT_HATASFOK = "tolt_hatasfok"  # energiatároló: töltés hatásfoka (%), a merítésé külön
+CONF_KISUT_HATASFOK = "kisut_hatasfok"
 
 TIPUSOK = ("auto", "akku", "fogyaszto", "bojler")
 HATASFOK = {"auto": 0.9, "akku": 0.95, "fogyaszto": 1.0, "bojler": 0.95}  # töltési veszteség: a hálózatból vett / a tárolt

@@ -1,5 +1,16 @@
 # Változásnapló
 
+## 1.1.0 – 2026-12-22
+
+Architektúra és szabályozás – a külső kódértékelés ütemtervének második szakasza.
+
+- **Általános teljesítményszabályozás:** nem csak az autótöltő szabályozható. Minden eszközhöz megadható egy *Teljesítmény-szabályozó* (number-entitás W, kW, A vagy % egységgel, pl. energiatároló töltési teljesítménye, fűtőpatron), és egy *Legkisebb teljesítmény*. Megszakítható eszköznél a korlát szerint kisebb teljesítménnyel is mehet; a szabályozó értékét lefelé kerekíti a lépésközre (a korlátot soha nem lépi át), és csak akkor állítja, ha legalább egy lépésközzel eltér (nem kapcsolgat apró változásokra). Az autónál a *Legkisebb teljesítmény* felülírja az 1,4 kW-ot (6 A).
+- **Javítás:** háromfázisú háznál az egy fázisra kötött autótöltő áramát a ház fázisszámával osztotta (2,3 kW → 3 A → a minimum 6 A), most az eszköz fázisszámával (10 A).
+- **Energiatároló:** külön *legnagyobb merítési teljesítmény* (az inverter korlátja: a tárolt energiát negyedóránként legfeljebb ennyivel osztja ki), külön *töltési* és *merítési hatásfok* (megadva mindkettőt, a szorzatuk a körhatásfok). A merítéskor a házba jutó energia a merítési hatásfokkal (alapból a körhatásfok négyzetgyökével) kevesebb – a gazdaságos merítés így pontosabb. A töltési igény a töltési hatásfokkal számol.
+- **Egységes energiamérleg:** új *Energiamérleg* szenzor – állapota a hálózati teljesítmény (+ vétel / − betáplálás), jellemzői: napelem, energiatároló (+ töltés / − merítés), ház, ebből az ütemezett eszközök és az egyéb fogyasztás, önellátás %, és ha minden mérve van, az eltérés; ha egy tag hiányzik, a többiből számolja. Új, választható mérők: *Napelem termelése*, *Energiatároló teljesítménye* (előjel-választóval). A Ház és rezsi kártya (1.11.0) a tervezőben mutatja.
+- **A koordinátor szétbontása (folytatás):** a mérők olvasása a `meres.py`-ba, a tüske-döntés és a fázismegosztás a `motor/korlat.py`-ba, az energiamérleg a `motor/merleg.py`-ba került; a koordinátor összehangol.
+- 250 egységteszt, 9 integrációs teszt.
+
 ## 1.0.1 – 2026-12-22
 
 Biztonsági és megbízhatósági javítás egy külső kódértékelés nyomán.

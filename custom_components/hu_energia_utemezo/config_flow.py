@@ -19,6 +19,8 @@ from .const import (
     CONF_ARAM, CONF_KAPACITAS, CONF_KAPCSOLO, CONF_MERES, CONF_KW, CONF_KWH, CONF_MIN_SOC, CONF_SOC, CONF_TIPUS, CONF_TOBBLET, DOMAIN, ESZKOZ,
     CONF_HOMERO, CONF_LITER, CONF_CEL_C, CONF_HISZT, CONF_LEGIO, CONF_LEGIO_C, CONF_COP,
     CONF_ESZK_FAZIS, CONF_HAZ_L, CONF_KOMFORT_C, CONF_VETEL, ESZK_FAZIS, TIPUSOK, CONF_ELAVULT, ELAVULT_PERC, CONF_HAZ_I, CONF_TARTALEK, CONF_OPTIMALIZAL, CONF_FONTOSSAG, CONF_PV_ELORE, CONF_PV_SZORZO, CONF_PROFIL, CONF_KOPAS, CONF_KORHATASFOK,
+    CONF_SZABALYOZO, CONF_MIN_KW, CONF_KISUTO_KW, CONF_TOLT_HATASFOK, CONF_KISUT_HATASFOK, CONF_PV_TELJ, CONF_AKKU_TELJ,
+    CONF_AKKU_TOLT_POZ,
 )
 
 
@@ -50,6 +52,9 @@ def _fo_sema(r: dict[str, Any]) -> vol.Schema:
         vol.Required(CONF_PROFIL, default=r.get(CONF_PROFIL, True)): BooleanSelector(),
         _opc(CONF_PV_ELORE, r): EntitySelector(EntitySelectorConfig(domain="sensor")),
         vol.Required(CONF_PV_SZORZO, default=r.get(CONF_PV_SZORZO, 80)): _szam(10, 100, 5, "%"),
+        _opc(CONF_PV_TELJ, r): EntitySelector(EntitySelectorConfig(domain="sensor", device_class="power")),
+        _opc(CONF_AKKU_TELJ, r): EntitySelector(EntitySelectorConfig(domain="sensor", device_class="power")),
+        vol.Required(CONF_AKKU_TOLT_POZ, default=r.get(CONF_AKKU_TOLT_POZ, True)): BooleanSelector(),
     })
 
 
@@ -83,7 +88,8 @@ class UtemezoOptions(OptionsFlow):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
             # a kitörölt választható mező az opciókban üresen marad: a data-beli régit is felülírja
-            return self.async_create_entry(data={CONF_TOBBLET: "", CONF_HAZ: "", CONF_VETEL: "", **dict.fromkeys(CONF_HAZ_L, ""), **dict.fromkeys(CONF_HAZ_I, ""), CONF_PV_ELORE: ""}
+            return self.async_create_entry(data={CONF_TOBBLET: "", CONF_HAZ: "", CONF_VETEL: "", **dict.fromkeys(CONF_HAZ_L, ""), **dict.fromkeys(CONF_HAZ_I, ""), CONF_PV_ELORE: "",
+                                                  CONF_PV_TELJ: "", CONF_AKKU_TELJ: ""}
                                            | _tisztit(user_input))
         r = {**self.config_entry.data, **self.config_entry.options}
         return self.async_show_form(step_id="init", data_schema=_fo_sema(r))
@@ -130,6 +136,8 @@ class EszkozFlow(ConfigSubentryFlow):
         kap, aram = adat.get(CONF_KAPCSOLO), adat.get(CONF_ARAM)
         if aram and (not kap or kap.split(".")[0] in ("number", "input_number")):
             return {CONF_ARAM: "aram_kapcsolo"}
+        if adat.get(CONF_SZABALYOZO) and (not kap or kap.split(".")[0] in ("number", "input_number")):
+            return {CONF_SZABALYOZO: "szabalyozo_kapcsolo"}
         if kap and kap.split(".")[0] in ("number", "input_number") and (st := self.hass.states.get(kap)) is not None:
             try:
                 if float(st.attributes.get("min") or 0) > 0:
@@ -180,6 +188,9 @@ class EszkozFlow(ConfigSubentryFlow):
             mezok[vol.Optional(CONF_MIN_SOC, default=r.get(CONF_MIN_SOC, 10))] = _szam(0, 90, 5, "%")
             mezok[vol.Optional(CONF_KORHATASFOK, default=r.get(CONF_KORHATASFOK, 90))] = _szam(50, 100, 1, "%")
             mezok[vol.Optional(CONF_KOPAS, default=r.get(CONF_KOPAS, 20))] = _szam(0, 200, 1, "Ft/kWh")
+            mezok[_opc(CONF_KISUTO_KW, r)] = _szam(0.1, 50, 0.1, "kW")
+            mezok[_opc(CONF_TOLT_HATASFOK, r)] = _szam(50, 100, 1, "%")
+            mezok[_opc(CONF_KISUT_HATASFOK, r)] = _szam(50, 100, 1, "%")
         mezok[_opc(CONF_KWH, r)] = _szam(0.1, 200, 0.1, "kWh")
         mezok[vol.Optional(CONF_HATARIDO, default=r.get(CONF_HATARIDO, "17:00:00" if t == "bojler" else "07:00:00"))] = TimeSelector()
         mezok[vol.Optional(CONF_DARABOLHATO, default=r.get(CONF_DARABOLHATO, t != "fogyaszto"))] = BooleanSelector()
@@ -192,5 +203,8 @@ class EszkozFlow(ConfigSubentryFlow):
                 SelectSelectorConfig(options=list(ESZK_FAZIS), mode=SelectSelectorMode.LIST, translation_key="eszkoz_fazis"))
         if t == "auto":
             mezok[_opc(CONF_ARAM, r)] = EntitySelector(EntitySelectorConfig(domain=["number", "input_number"]))
+        else:  # 1.1.0: általános teljesítményszabályozó
+            mezok[_opc(CONF_SZABALYOZO, r)] = EntitySelector(EntitySelectorConfig(domain=["number", "input_number"]))
+        mezok[_opc(CONF_MIN_KW, r)] = _szam(0.1, 50, 0.1, "kW")
         return self.async_show_form(step_id="reszletek", data_schema=vol.Schema(mezok), errors=hibak,
                                     description_placeholders={"nev": self._nev})

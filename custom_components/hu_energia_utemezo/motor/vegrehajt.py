@@ -21,6 +21,8 @@ Szabályok:
 
 from __future__ import annotations
 
+import math
+
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
@@ -222,3 +224,36 @@ def aram_a(kw: float, fazis: int, min_a: float | None = None, max_a: float | Non
     if max_a is not None:
         a = min(a, int(max_a))
     return a
+
+
+def szabalyozo_ertek(kw: float, *, egyseg: str, fazis: int, nevleges_kw: float, lo: float | None = None,
+                     hi: float | None = None, lepes: float | None = None) -> float:
+    """1.1.0: általános teljesítményszabályozás – a tervezett teljesítményből a szabályozó (number) értéke az egysége
+    szerint: A (fázisonként 230 V), W, kW vagy % (a névleges teljesítményhez). Lefelé kerekít a lépésközre (a korlátot
+    soha nem lépi át), és a beállítható határok közé fogja."""
+    e = (egyseg or "").strip().lower()
+    if e == "a":
+        v = kw * 1000 / 230 / max(fazis, 1)
+    elif e == "w":
+        v = kw * 1000
+    elif e == "%":
+        v = kw / nevleges_kw * 100 if nevleges_kw > 0 else 0.0
+    else:  # kW, vagy egység nélkül
+        v = kw
+    if lepes and lepes > 0:
+        alap = lo or 0.0
+        v = alap + math.floor(round((v - alap) / lepes, 6)) * lepes
+    if lo is not None:
+        v = max(v, lo)
+    if hi is not None:
+        v = min(v, hi)
+    return round(v, 3)
+
+
+def szabalyozo_min_kw(*, egyseg: str, fazis: int, nevleges_kw: float, lo: float | None) -> float | None:
+    """1.1.0: a szabályozó legkisebb értéke kW-ban (ha nincs beállítva külön minimum) – None, ha nem tudni."""
+    if lo is None or lo <= 0:
+        return None
+    e = (egyseg or "").strip().lower()
+    return round(lo * 230 * max(fazis, 1) / 1000 if e == "a" else lo / 1000 if e == "w"
+                 else lo / 100 * nevleges_kw if e == "%" else lo, 3)
