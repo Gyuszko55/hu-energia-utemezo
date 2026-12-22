@@ -41,6 +41,8 @@ from .motor.vegrehajt import (
     uj_ciklus,
 )
 from .motor.merleg import energiamerleg
+from .motor.akku import akku_strategia
+from .motor import osszevetes as O
 
 _LOGGER = logging.getLogger(__name__)
 FESZULTSEG = 230
@@ -88,6 +90,8 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
     _tul_jelezve = False
     _profil: dict[int, float] = {}  # 0.8.0: napszakos alapterhelés (helyi óra → kW); csak újra-értékadással változik
     _profil_ido: datetime | None = None
+    _ossz: dict[str, dict[str, list[float | None]]] | None = None  # 1.2.0: előrejelzés–tény összevetés (pv, alap) óránként
+    _profil_nf: dict[str, dict[int, float]] = {}  # 1.2.0: hétköznapi és hétvégi profil
     _pv_jelzes: str | None = None  # 1.0.1: a napelem-előrejelzés utoljára jelzett állapota (egyszer naplóz)
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -110,6 +114,7 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.allapot = {sid: Allapot.betolt(a) for sid, a in (d.get("allapot") or {}).items()}
         self.naplo = {sid: [N.Futas.betolt(f) for f in fl] for sid, fl in (d.get("naplo") or {}).items()}
         self._visszatoltve = dict(d.get("visszatoltve") or {})
+        self._ossz = {k: dict(v) for k, v in (d.get("osszevetes") or {}).items() if isinstance(v, dict)}  # 1.2.0
         for a in self.allapot.values():  # 0.4.6 előtti mentés: helyi, időzóna nélküli idők → UTC
             for k in _IDOK:
                 if (t := getattr(a, k)) is not None:
@@ -117,7 +122,8 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     def _adat(self) -> dict[str, Any]:
         return {"allapot": {sid: a.adat() for sid, a in self.allapot.items()},
-                "naplo": {sid: [f.adat() for f in fl] for sid, fl in self.naplo.items()}, "visszatoltve": self._visszatoltve}
+                "naplo": {sid: [f.adat() for f in fl] for sid, fl in self.naplo.items()}, "visszatoltve": self._visszatoltve,
+                "osszevetes": self._ossz or {}}
 
     def _ment(self) -> None:
         self._tar.async_delay_save(self._adat, 5)
@@ -171,6 +177,7 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if (v := E.szam(x.get("mean"))) is not None:
                 pontok.append((t, v * szor))
         self._profil = EL.profil(pontok, dt_util.get_default_time_zone())
+        self._profil_nf = EL.profil_napfajta(pontok, dt_util.get_default_time_zone())
         self._profil_ido = most
         _LOGGER.info("Fogyasztási profil: %d óra, %d mérésből", len(self._profil), len(pontok))
 
@@ -383,9 +390,10 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # 0.8.0: napszakos alapterhelés és várható napelem-többlet a jövő negyedóráira
         tz = dt_util.get_default_time_zone()
         jovo = [p.tol for p in arak if p.tol >= t0] or [t0 + NEGYED * x for x in range(96)]
-        alap_q = EL.alap_negyedek(self._profil, jovo, tz) if self._profil and b.get(CONF_PROFIL, True) else {}
+        alap_q = EL.alap_negyedek(self._profil, jovo, tz, self._profil_nf) if self._profil and b.get(CONF_PROFIL, True) else {}
         alap_kw = E.beall(b.get(CONF_ALAP_KW), 0)
         elore_t: dict[datetime, float] = {}
+        pv_nyers: dict[datetime, float] = {}
         pv_allapot = None
         if b.get(CONF_PV_ELORE):
             pvs = self.hass.states.get(b[CONF_PV_ELORE])
@@ -393,6 +401,7 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # 1.0.1: a lejárt (nem frissült) vagy régen frissült előrejelzésre nem tervez
             pv_allapot = EL.pv_friss(pontok_pv, most, utc(pvs.last_updated) if getattr(pvs, "last_updated", None) else None)
             if pv_allapot == "ok":
+                pv_nyers = EL.pv_negyedek(pontok_pv)
                 pv = EL.pv_negyedek(pontok_pv, E.beall(b.get(CONF_PV_SZORZO), 80) / 100)
                 elore_t = EL.tobblet_elore(pv, alap_q, alap_kw, t0)
             elif pv_allapot != self._pv_jelzes:
@@ -460,14 +469,24 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 i["akku_mod"], i["akku_miert"] = akku_mod(arak, most, i["soc"], min_soc, terv, tobblet_kw)
                 # 0.8.0: gazdaságos merítés – ha ismert a töltöttség és a kapacitás (a töltés, a minimum és a mostani
                 # többlet elsőbbsége marad)
-                if (i["akku_mod"] != "toltes" and i["soc"] is not None and i["soc"] > min_soc and tobblet_kw <= 0
-                        and d.get(CONF_KAPACITAS) and arak):
-                    i["akku_mod"], i["akku_miert"] = EL.akku_dontes(
+                # 1.2.0: előretekintő stratégia és 24 órás töltöttség-előrejelzés (a tervezett hálózati töltéssel és a
+                # várható napelem-többlettel) – a pálya akkor is, ha most tölt vagy a minimumon áll
+                if i["soc"] is not None and d.get(CONF_KAPACITAS) and arak:
+                    strat = akku_strategia(
                         {p.tol: p.ar for p in arak if p.ar is not None}, most, soc=i["soc"], min_soc=min_soc,
                         kapacitas_kwh=E.beall(d[CONF_KAPACITAS], 0), alap=alap_q, alap_kw=alap_kw, tobblet=elore_t,
-                        tobblet_ar=tobblet_ar,
-                        hatasfok=self._korhatasfok(d), kopas_ft=E.beall(d.get(CONF_KOPAS, 20), 0),
-                        kisuto_kw=E.szam(d.get(CONF_KISUTO_KW)), kisut_hatasfok=E.beall(d.get(CONF_KISUT_HATASFOK), 0) / 100 or None)
+                        tobblet_ar=tobblet_ar, hatasfok=self._korhatasfok(d), kopas_ft=E.beall(d.get(CONF_KOPAS, 20), 0),
+                        kisuto_kw=E.szam(d.get(CONF_KISUTO_KW)), tolto_kw=E.beall(d.get(CONF_KW), 0) or None,
+                        kisut_hatasfok=E.beall(d.get(CONF_KISUT_HATASFOK), 0) / 100 or None,
+                        tolt_hatasfok=E.beall(d.get(CONF_TOLT_HATASFOK), 0) / 100 or None,
+                        tolt_terv=dict(zip(terv.negyedek, terv.kw_negyed)))
+                    i["akku_strategia"] = {
+                        "kuszob_ft": strat.kuszob, "merites_kwh": strat.merites_kwh, "merites_negyed": len(strat.merites),
+                        "soc_elore": [{"t": dt_util.as_local(t).isoformat(timespec="minutes"), "soc": s_} for t, s_ in strat.orankent()],
+                        "soc_min_24h": min((s_ for _, s_ in strat.palya), default=None)}
+                    # a töltés, a minimum és a mostani többlet elsőbbsége marad
+                    if i["akku_mod"] != "toltes" and i["soc"] > min_soc and tobblet_kw <= 0:
+                        i["akku_mod"], i["akku_miert"] = strat.mod, strat.miert
             ki[sid] = i
         self._ment()
         diag = {"elavult": sorted(self._elavult), "vak": vak, "tuske": tuske, "tulterheles": tulterheles,
@@ -490,6 +509,25 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                                akku_kw=akku_m, halozat_kw=halozat, haz_kw=haz_mert,
                                utemezett_kw=sum(v for s_, v in self._kw_most.items() if self.allapot.get(s_, Allapot()).sajat),
                                van_pv=bool(b.get(CONF_PV_TELJ)), van_akku=bool(b.get(CONF_AKKU_TELJ)))
+        # 1.2.0: előrejelzés és tény – napelem (nyers előrejelzés vs. mért termelés), alapterhelés (profil vs. a mért
+        # fogyasztás az ütemezett eszközök nélkül)
+        if self._ossz is None:
+            self._ossz = {}
+        if b.get(CONF_PV_TELJ):
+            pvr = self._ossz.setdefault("pv", {})
+            O.teny_hozzaad(pvr, most, merleg.get("pv_kw"), dt_s)
+            if pv_nyers:
+                O.elore_rogzit(pvr, pv_nyers, most)
+            O.tisztit(pvr, most)
+            diag["pv_pontossag"] = O.statisztika(pvr, most, csak_nappal=True)
+        if alap_q and haz_mert is not None:
+            alr = self._ossz.setdefault("alap", {})
+            O.teny_hozzaad(alr, most, merleg.get("egyeb_kw"), dt_s)
+            O.elore_rogzit(alr, alap_q, most)
+            O.tisztit(alr, most)
+            diag["profil_pontossag"] = O.statisztika(alr, most)
+        if self._profil_nf.get("hetvege"):
+            diag["alap_profil_hetvege"] = dict(sorted(self._profil_nf["hetvege"].items()))
         diag["allapot"] = ("hiba" if vak or tulterheles or diag["kapcsolasi_hiba"]
                            else "figyelmeztetes" if diag["elavult"] or diag["sikertelen"] or tuske or not arak
                            or pv_allapot not in (None, "ok") else "rendben")
