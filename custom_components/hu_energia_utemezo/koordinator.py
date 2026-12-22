@@ -25,7 +25,7 @@ from .const import (
     CONF_PV_ELORE, CONF_PV_SZORZO, CONF_PROFIL, CONF_KOPAS, CONF_KORHATASFOK, PROFIL_NAP,
     CONF_SZABALYOZO, CONF_MIN_KW, CONF_KISUTO_KW, CONF_TOLT_HATASFOK, CONF_KISUT_HATASFOK,
     CONF_PV_TELJ, CONF_AKKU_TELJ, CONF_AKKU_TOLT_POZ, CONF_EGZAKT, EGZAKT_PERC, EGZAKT_MP, CONF_RUGALMASSAG, RUGALMASSAG,
-    CONF_INDITAS_FT, INDITAS_FT,
+    CONF_INDITAS_FT, INDITAS_FT, CONF_TANULAS, TANULAS_NAP, TANULAS_MIN_NAP, PV_KORR, PROFIL_KORR,
 )
 from .motor.terv import (
     NEGYED, Ar, Eszkoz, Terv, akku_mod, bojler_cel, bojler_igeny_kwh, futo_foglalas, igeny_kwh, indoklas, kovetkezo_hatarido,
@@ -95,6 +95,7 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
     _ossz: dict[str, dict[str, list[float | None]]] | None = None  # 1.2.0: előrejelzés–tény összevetés (pv, alap) óránként
     _profil_nf: dict[str, dict[int, float]] = {}  # 1.2.0: hétköznapi és hétvégi profil
     _pv_jelzes: str | None = None
+    _archiv: dict[str, dict[str, dict]] = {}  # 1.4.0: a naplóból kiesett futások havi összesítése (eszközönként)
     _egzakt_ido: datetime | None = None  # 1.3.0
     _egzakt_fut = False
     _egzakt_telepites: bool | None = None
@@ -121,6 +122,7 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.naplo = {sid: [N.Futas.betolt(f) for f in fl] for sid, fl in (d.get("naplo") or {}).items()}
         self._visszatoltve = dict(d.get("visszatoltve") or {})
         self._ossz = {k: dict(v) for k, v in (d.get("osszevetes") or {}).items() if isinstance(v, dict)}  # 1.2.0
+        self._archiv = {s: dict(v) for s, v in (d.get("archiv") or {}).items() if isinstance(v, dict)}  # 1.4.0
         for a in self.allapot.values():  # 0.4.6 előtti mentés: helyi, időzóna nélküli idők → UTC
             for k in _IDOK:
                 if (t := getattr(a, k)) is not None:
@@ -129,7 +131,7 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def _adat(self) -> dict[str, Any]:
         return {"allapot": {sid: a.adat() for sid, a in self.allapot.items()},
                 "naplo": {sid: [f.adat() for f in fl] for sid, fl in self.naplo.items()}, "visszatoltve": self._visszatoltve,
-                "osszevetes": self._ossz or {}}
+                "osszevetes": self._ossz or {}, "archiv": self._archiv}
 
     def _ment(self) -> None:
         self._tar.async_delay_save(self._adat, 5)
@@ -399,6 +401,16 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
         tz = dt_util.get_default_time_zone()
         jovo = [p.tol for p in arak if p.tol >= t0] or [t0 + NEGYED * x for x in range(96)]
         alap_q = EL.alap_negyedek(self._profil, jovo, tz, self._profil_nf) if self._profil and b.get(CONF_PROFIL, True) else {}
+        # 1.4.0: tanulás – ahol a ház rendszeresen többet fogyasztott, mint a profil, ott a profilt arányosan megemeli
+        # (csak felfelé: a korlát szempontjából óvatos), a napelem-előrejelzést ahol rendszeresen túlbecsült, lejjebb veszi
+        alap_q_nyers = dict(alap_q)  # az összevetés a nyers profilt rögzíti (különben a korrekció önmagát mérné vissza)
+        tanul = bool(b.get(CONF_TANULAS, True)) and self._ossz is not None
+        korr_alap = (O.orankenti_arany(self._ossz.get("alap", {}), most, tz, TANULAS_NAP, TANULAS_MIN_NAP) if tanul else {})
+        korr_alap = {h: min(max(v, PROFIL_KORR[0]), PROFIL_KORR[1]) for h, v in korr_alap.items()}
+        if korr_alap and alap_q:
+            alap_q = {q: round(v * korr_alap.get(q.astimezone(tz).hour, 1.0), 3) for q, v in alap_q.items()}
+        korr_pv = (O.orankenti_arany(self._ossz.get("pv", {}), most, tz, TANULAS_NAP, TANULAS_MIN_NAP) if tanul else {})
+        korr_pv = {h: min(max(v, PV_KORR[0]), PV_KORR[1]) for h, v in korr_pv.items()}
         alap_kw = E.beall(b.get(CONF_ALAP_KW), 0)
         elore_t: dict[datetime, float] = {}
         pv_nyers: dict[datetime, float] = {}
@@ -411,6 +423,9 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if pv_allapot == "ok":
                 pv_nyers = EL.pv_negyedek(pontok_pv)
                 pv = EL.pv_negyedek(pontok_pv, E.beall(b.get(CONF_PV_SZORZO), 80) / 100)
+                if korr_pv:  # 1.4.0: a tanult óránkénti szorzó a beállított helyett (ahol van elég adat)
+                    pv = {q: round(pv_nyers[q] * korr_pv[q.astimezone(tz).hour], 3) if q.astimezone(tz).hour in korr_pv else v
+                          for q, v in pv.items()}
                 elore_t = EL.tobblet_elore(pv, alap_q, alap_kw, t0)
             elif pv_allapot != self._pv_jelzes:
                 _LOGGER.warning("A napelem-előrejelzés (%s) nem használható: %s – nélküle tervez", b[CONF_PV_ELORE], pv_allapot)
@@ -541,14 +556,17 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 O.elore_rogzit(pvr, pv_nyers, most)
             O.tisztit(pvr, most)
             diag["pv_pontossag"] = O.statisztika(pvr, most, csak_nappal=True)
-        if alap_q and haz_mert is not None:
+        if alap_q_nyers and haz_mert is not None:
             alr = self._ossz.setdefault("alap", {})
             O.teny_hozzaad(alr, most, merleg.get("egyeb_kw"), dt_s)
-            O.elore_rogzit(alr, alap_q, most)
+            O.elore_rogzit(alr, alap_q_nyers, most)
             O.tisztit(alr, most)
             diag["profil_pontossag"] = O.statisztika(alr, most)
         if b.get(CONF_EGZAKT):
             diag["egzakt"] = self._egzakt_eredmeny
+        if korr_pv or korr_alap:
+            diag["tanulas"] = {"pv_szorzo": dict(sorted(korr_pv.items())) or None,
+                               "profil_szorzo": dict(sorted(korr_alap.items())) or None}
         if self._profil_nf.get("hetvege"):
             diag["alap_profil_hetvege"] = dict(sorted(self._profil_nf["hetvege"].items()))
         diag["allapot"] = ("hiba" if vak or tulterheles or diag["kapcsolasi_hiba"]
@@ -609,7 +627,7 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
         atlag = N.napi_atlag(arak or [], kesz["tol"].astimezone(tz).strftime("%Y-%m-%d"), tz)
         f = N.Futas(kesz["tol"], kesz["ig"], kesz["kwh"], kesz["max_kw"], kesz["ft"], "perc",
                     "utemezo" if kesz["sajat"] else "kezi", atlag, terv_ft)
-        self.naplo[sid] = N.hozzaad(self.naplo.get(sid, []), [f])
+        self._naplo_ir(sid, N.hozzaad(self.naplo.get(sid, []), [f]))
 
     async def visszatolt(self) -> None:
         """0.5.1: a korábbi futások visszatöltése a Teljesítmény-szenzor előzményéből – a részletes előzményből percre
@@ -652,12 +670,41 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # a még tartó futást a követés zárja le: a visszatöltésből a most is futót kihagyja
             if self.allapot.get(sid) and self.allapot[sid].kulso_tol is not None:
                 reszletes = [f for f in reszletes if f.ig < self.allapot[sid].kulso_tol]
-            self.naplo[sid] = N.hozzaad(self.naplo.get(sid, []), orasok + reszletes)
+            self._naplo_ir(sid, N.hozzaad(self.naplo.get(sid, []), orasok + reszletes))
             self._visszatoltve[sid] = eid
             _LOGGER.info("%s: %d korábbi futás visszatöltve (%d percre, %d órára pontos)", sub.title,
                          len(reszletes) + len(orasok), len(reszletes), len(orasok))
         self._ment()
         self.async_update_listeners()
+
+    def _naplo_ir(self, sid: str, uj: list[N.Futas]) -> None:
+        """1.4.0: a naplóból kieső (legrégebbi) futások havi összesítése az archívumba kerül, hogy a hosszú távú
+        statisztika ne vesszen el."""
+        if "_archiv" not in self.__dict__:
+            self._archiv = {}
+        regi = self.naplo.get(sid, [])
+        if regi and uj:
+            hatar = uj[0].tol
+            kiesett = [f for f in regi if f.tol < hatar]
+            if kiesett:
+                tz = dt_util.get_default_time_zone()
+                arch = self._archiv.setdefault(sid, {})
+                for k, x in N.honap_agg(kiesett, tz).items():
+                    arch[k] = N.agg_osszead(arch.get(k, {}), x)
+        self.naplo[sid] = uj
+
+    def gazdasagossag(self, sid: str | None = None) -> dict[str, Any]:
+        """1.4.0: gazdaságossági elemzés – egy eszközé vagy (sid nélkül) mindegyiké együtt: idei, tavalyi, összes és
+        az utolsó 12 hónap (kWh, Ft, elért és napi átlagár, megtakarítás, az ütemező aránya, a terv pontossága)."""
+        tz = dt_util.get_default_time_zone()
+        honapok: dict[str, dict] = {}
+        for s in ([sid] if sid else list(self.eszkozok())):
+            hs = dict(self._archiv.get(s, {}))
+            for k, x in N.honap_agg(self.naplo.get(s, []), tz).items():
+                hs[k] = N.agg_osszead(hs.get(k, {}), x)
+            for k, x in hs.items():
+                honapok[k] = N.agg_osszead(honapok.get(k, {}), x)
+        return N.gazdasagossag(honapok, dt_util.now().strftime("%Y-%m"))
 
     def naplo_adat(self, sid: str, db: int = 15) -> dict[str, Any]:
         """A futásnapló a kártyának: az utolsó `db` futás (helyi idővel, legújabb elöl) és a havi összesítés."""
@@ -850,4 +897,4 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
             }
         return {"vezerles": {nevek[sid]: i.get("vezerles", False) for sid, i in (d.get("eszkozok") or {}).items()}, "korlat_kw": d.get("korlat_kw"), "haz_kw": d.get("haz_kw"),
                 "tobblet_kw": d.get("tobblet_kw"), "arforras": d.get("forras"), "eszkozok": eszk,
-                "allapot": d.get("diag"), "merleg": d.get("merleg")}
+                "allapot": d.get("diag"), "merleg": d.get("merleg"), "gazdasagossag": self.gazdasagossag()}

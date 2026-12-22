@@ -20,7 +20,7 @@ from .const import (
     CONF_HOMERO, CONF_LITER, CONF_CEL_C, CONF_HISZT, CONF_LEGIO, CONF_LEGIO_C, CONF_COP,
     CONF_ESZK_FAZIS, CONF_HAZ_L, CONF_KOMFORT_C, CONF_VETEL, ESZK_FAZIS, TIPUSOK, CONF_ELAVULT, ELAVULT_PERC, CONF_HAZ_I, CONF_TARTALEK, CONF_OPTIMALIZAL, CONF_FONTOSSAG, CONF_PV_ELORE, CONF_PV_SZORZO, CONF_PROFIL, CONF_KOPAS, CONF_KORHATASFOK,
     CONF_SZABALYOZO, CONF_MIN_KW, CONF_KISUTO_KW, CONF_TOLT_HATASFOK, CONF_KISUT_HATASFOK, CONF_PV_TELJ, CONF_AKKU_TELJ,
-    CONF_AKKU_TOLT_POZ, CONF_EGZAKT, CONF_RUGALMASSAG, RUGALMASSAG, CONF_INDITAS_FT, INDITAS_FT,
+    CONF_AKKU_TOLT_POZ, CONF_EGZAKT, CONF_RUGALMASSAG, RUGALMASSAG, CONF_INDITAS_FT, INDITAS_FT, CONF_TANULAS,
 )
 
 
@@ -55,6 +55,7 @@ def _fo_sema(r: dict[str, Any]) -> vol.Schema:
         _opc(CONF_PV_TELJ, r): EntitySelector(EntitySelectorConfig(domain="sensor", device_class="power")),
         _opc(CONF_AKKU_TELJ, r): EntitySelector(EntitySelectorConfig(domain="sensor", device_class="power")),
         vol.Required(CONF_AKKU_TOLT_POZ, default=r.get(CONF_AKKU_TOLT_POZ, True)): BooleanSelector(),
+        vol.Required(CONF_TANULAS, default=r.get(CONF_TANULAS, True)): BooleanSelector(),
         vol.Required(CONF_EGZAKT, default=r.get(CONF_EGZAKT, False)): BooleanSelector(),
     })
 

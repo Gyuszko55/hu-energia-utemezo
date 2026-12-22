@@ -24,7 +24,8 @@
  * kep: /hu_energia_utemezo/haz.jpg       # fotó a házrajz helyett (nem kötelező)
  * teljes: true                          # önálló dashboard (panel nézet): teljes magasság, középre igazítva
  */
-const VERZIO = "1.13.0";
+const VERZIO = "1.14.0";
+/* 1.14.0: hosszú távú megtakarítás és tanulás (Energia-ütemező 1.4.0+) */
 /* 1.13.0: kísérleti egzakt összevetés sora (Energia-ütemező 1.3.0+) */
 /* 1.12.0: előrejelzés pontossága (Energia-ütemező 1.2.0+) */
 /* 1.11.0: energiamérleg sor (Energia-ütemező 1.1.0+): hálózat, napelem, energiatároló, ház */
@@ -765,6 +766,16 @@ class EnergiaKozpontKartya extends HTMLElement {
             al: `${o.proba} sorrendet próbált · mohó ${ft(o.moho_ft)}${o.moho_hiany_kwh ? `, ${szam(o.moho_hiany_kwh, 1)} kWh kimaradna` : ""}`, jo: o.javitott });
           if (al.pv_tobblet_kwh_24h) r.push({ c: "Várható napelem-többlet", e: `${szam(al.pv_tobblet_kwh_24h, 1)} kWh`, al: "a következő 24 órában (előrejelzés)" });
         }
+        const gz = u.gazdasagossag?.idei; /* 1.14.0: hosszú távú gazdaságosság */
+        if (gz?.db) r.push({ c: "Idén", e: gz.megtakaritas_ft != null ? `${ft(gz.megtakaritas_ft)} megtakarítás` : `${szam(gz.kwh, 1)} kWh`,
+          al: [`${gz.db} futás, ${szam(gz.kwh, 1)} kWh`, gz.atlag_ar != null ? `átlag ${szam(gz.atlag_ar, 1)} Ft/kWh` : null,
+            gz.napi_atlag_ar != null ? `a napi átlag ${szam(gz.napi_atlag_ar, 1)}` : null,
+            gz.megtakaritas_szazalek != null ? `${szam(gz.megtakaritas_szazalek, 1)} %` : null].filter(Boolean).join(" · "), jo: (gz.megtakaritas_ft || 0) > 0 });
+        const tn = al?.tanulas;
+        if (tn) { const pv = Object.values(tn.pv_szorzo || {}), pr = Object.values(tn.profil_szorzo || {});
+          r.push({ c: "Tanulás", e: [pv.length ? `napelem ×${szam(pv.reduce((a, b) => a + b, 0) / pv.length, 2)}` : null,
+            pr.length ? `profil ×${szam(pr.reduce((a, b) => a + b, 0) / pr.length, 2)}` : null].filter(Boolean).join(", ") || "–",
+            al: `az előrejelzés és a tény összevetéséből · ${pv.length + pr.length} óra korrigálva` }); }
         const ez = al?.egzakt; /* 1.13.0: kísérleti egzakt (MILP) összevetés */
         if (ez) r.push({ c: "Egzakt összevetés", e: ez.allapot === "nem_elerheto" ? "nem elérhető" : ez.allapot === "hiba" ? "hiba"
             : ez.egzakt_hiany_kwh < ez.heurisztika_hiany_kwh - 0.05 ? `${szam(ez.heurisztika_hiany_kwh - ez.egzakt_hiany_kwh, 1)} kWh-val kevesebb maradna ki`
