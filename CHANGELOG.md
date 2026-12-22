@@ -1,5 +1,9 @@
 # Változásnapló
 
+## 1.4.1 – 2026-12-22
+
+- **Javítás – Éves megtakarítás:** a gazdaságossági elemzés `ft` mezője eddig csak az ismert árú futások költségét adta össze, így ha a futások nagy részének nem volt ára (a régi, órás adatból visszatöltött futásoknak nincs), félrevezetően kicsi összeget mutatott (pl. 457 kWh mellett 3 Ft). Mostantól a teljes költség csak akkor szerepel, ha az energia legalább 95 %-ának ismert az ára; az ismert részt az új `ismert_ar_kwh` és `ismert_ar_ft` mező mutatja. A vezérlést nem érintette.
+
 ## 1.4.0 – 2026-12-22
 
 Adaptív rendszer – a külső kódértékelés ütemtervének utolsó szakasza.

@@ -203,7 +203,11 @@ def agg_kiir(x: dict) -> dict:
     atlag = x["ft"] / x["ft_kwh"] if x["ft_kwh"] > 0.01 else None
     napi = x["atlag_ft"] / x["atlag_kwh"] if x["atlag_kwh"] > 0.01 else None
     ismert = x["utemezo_kwh"] + x["kezi_kwh"]
-    return {"db": x["db"], "kwh": round(x["kwh"], 2), "ft": round(x["ft"]) if x["ft_kwh"] else None,
+    # 1.4.1: a teljes költség csak akkor, ha szinte minden energiának ismert az ára (a visszatöltött régi futásoknak
+    # nincs) – különben 457 kWh mellett 3 Ft-ot írna; az ismert részt külön mezők mutatják
+    teljes = x["ft_kwh"] > 0.01 and x["ft_kwh"] >= 0.95 * x["kwh"]
+    return {"db": x["db"], "kwh": round(x["kwh"], 2), "ft": round(x["ft"]) if teljes else None,
+            "ismert_ar_kwh": round(x["ft_kwh"], 2), "ismert_ar_ft": round(x["ft"]) if x["ft_kwh"] > 0.01 else None,
             "atlag_ar": None if atlag is None else round(atlag, 1), "napi_atlag_ar": None if napi is None else round(napi, 1),
             "megtakaritas_ft": round(x["meg"]) if x["atlag_kwh"] else None,
             "megtakaritas_szazalek": round(x["meg"] / x["atlag_ft"] * 100, 1) if x["atlag_ft"] > 0.5 else None,

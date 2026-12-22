@@ -35,6 +35,13 @@ def test_gazdasagossag_evek():
     assert g["kezdete"] == "2024-11" and len(g["honapok"]) == 3
 
 
+def test_reszben_ismert_ar_nem_ad_teljes_koltseget():
+    fl = [F(0, 1.0, 3.0, None)] + [F(i, 5.0, None, None) for i in range(1, 10)]
+    x = N.agg_kiir(N.honap_agg(fl, UTC)["2026-01"])
+    assert x["ft"] is None and x["ismert_ar_ft"] == 3 and x["ismert_ar_kwh"] == 1.0 and x["kwh"] == 46.0
+    assert x["atlag_ar"] == 3.0  # az ismert árú részből
+
+
 def test_ures_gazdasagossag():
     g = N.gazdasagossag({}, "2026-03")
     assert g["idei"]["db"] == 0 and g["idei"]["megtakaritas_ft"] is None and g["kezdete"] is None
