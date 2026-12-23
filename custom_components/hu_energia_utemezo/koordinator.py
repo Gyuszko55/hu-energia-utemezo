@@ -913,7 +913,10 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
             pv = gy["pv"][kulcs] = await self.hass.async_add_executor_job(PV.termeles_kwp, gy["idok"], lat, lon, tz, list(kulcs))
         ki = await self.hass.async_add_executor_job(partial(
             PV.teljes, gy["idok"], gy["fogy"], lat, lon, tz, r, arak, kwp_ar=szam("kwp_ar", PV.ALAP_KWP_AR),
-            akku_ar=szam("akku_ar", PV.ALAP_AKKU_AR), tamogatas=szam("tamogatas", 0.0), aremelkedes=szam("aremelkedes", 0.0, -0.2, 0.3), pv=pv))
+            akku_ar=szam("akku_ar", PV.ALAP_AKKU_AR), tamogatas=szam("tamogatas", 0.0), aremelkedes=szam("aremelkedes", 0.0, -0.2, 0.3), pv=pv,
+            inverter_ar_kwp=szam("inverter_ar_kwp", PV.ALAP_INVERTER_AR_KWP, 0.0, 1e6),
+            akku_csere_arany=szam("akku_csere_szazalek", PV.ALAP_AKKU_CSERE_ARANY * 100, 0.0, 200.0) / 100,
+            csere_ev=int(szam("csere_ev", PV.ALAP_CSERE_EV, 0.0, 30.0))))
         ki["alap"] = {"forras": eid, "nev": st.attributes.get("friendly_name") or eid, "tol": dt_util.as_local(gy["idok"][0]).isoformat(),
                       "ig": dt_util.as_local(gy["idok"][-1] + timedelta(hours=1)).isoformat(), "lefedettseg": round(gy["lef"], 3)}
         return ki

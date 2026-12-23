@@ -346,6 +346,18 @@
         "kelet_nyugat": {
           "name": "East–west",
           "description": "Half facing east, half west."
+        },
+        "inverter_ar_kwp": {
+          "name": "Inverter replacement price",
+          "description": "HUF/kWp in the replacement year (default 75,000)."
+        },
+        "akku_csere_szazalek": {
+          "name": "Battery replacement price",
+          "description": "Percent of today's battery price (default 70)."
+        },
+        "csere_ev": {
+          "name": "Replacement interval",
+          "description": "Inverter and battery replaced every N years (default 12; 0 = none)."
         }
       }
     }

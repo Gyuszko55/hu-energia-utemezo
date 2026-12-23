@@ -1,5 +1,11 @@
 # Változásnapló
 
+## 1.5.1 – 2026-12-23
+
+- **Napelemes szimuláció – cserék a megtérülésben:** az inverter és az energiatároló cseréje is beszámít (alapból 12 évente: a 12. és a 24. évben). Invertercsere 75 000 Ft/kWp, tárolócsere a mai tárolóár 70 %-a (az árcsökkenéssel együtt) – mindhárom átírható a kártyán (*Cserék a futamidő alatt*) és a szolgáltatásban (`csere_ev`, `inverter_ar_kwp`, `akku_csere_szazalek`; `csere_ev: 0` = cserék nélkül, a régi számítás).
+- A megtérülés mostantól az az időpont, ahonnan az egyenleg a futamidő végéig már nem fordul mínuszba (egy későbbi csere visszaviheti); a 20 éves mérleg a 20 éven belüli cseréket is levonja. A kártya (1.15.1) a Megtérülés és a 20 év mérlege dobozban és a részletekben évenként mutatja a cseréket.
+- 306 egység- + 11 integrációs teszt.
+
 ## 1.5.0 – 2026-12-23
 
 - **Napelemes szimuláció – „mi lenne, ha…”:** új `napelem_szimulacio` szolgáltatás (csak válasz) és a *Ház és rezsi* kártya (1.15.0) *Napelem és energiatároló* csempéjén, ha nincs napelem, egy szimulátor. A házmérő elmúlt egy évének óránkénti statisztikájával (a hiányzó órákat a hónap+óra átlagával pótolja) és a beépített magyarországi besugárzási táblázattal (déli, 35°: ≈1275 kWh/kWp/év, havonta) számol – a földrajzi hely a Home Assistant beállításából, semmi nem megy ki külső szolgáltatáshoz.

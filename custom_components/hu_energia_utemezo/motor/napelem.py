@@ -10,7 +10,8 @@ A termelést a ház saját óránkénti fogyasztásának időpontjaira számolja
 Utána óránként: közvetlen saját felhasználás, energiatároló (töltés a többletből, merítés a hiányra, hatásfokkal),
 visszatáplálás (korláttal), vételezés. A költség havi elszámolással: a vételezés a napi keret × napok
 rezsicsökkentett sávig a kedvezményes, fölötte a piaci áron; a visszatáplálás az átvételi áron (bruttó elszámolás).
-Becslés: a valós termelés évről évre ±10 %-kal eltérhet.
+Becslés: a valós termelés évről évre ±10 %-kal eltérhet. 1.5.1: a megtérülés az inverter és az energiatároló
+cseréjével (alapból 12 évente) számol.
 """
 
 from __future__ import annotations
@@ -37,6 +38,9 @@ ALAP_ATVETELI_AR = 5.0  # Ft/kWh – a szolgáltatói ajánlat szerint átírand
 ALAP_KWP_AR = 380_000  # Ft/kWp, kivitelezéssel, inverterrel (becslés)
 ALAP_AKKU_AR = 250_000  # Ft/kWh (becslés)
 ALAP_DEGRADACIO = 0.005  # évi teljesítménycsökkenés
+ALAP_INVERTER_AR_KWP = 75_000  # Ft/kWp – invertercsere (1.5.1)
+ALAP_AKKU_CSERE_ARANY = 0.7  # a tárolócsere a mai ár ennyiszerese (1.5.1)
+ALAP_CSERE_EV = 12  # évente: inverter és energiatároló cseréje (1.5.1); 0 = nincs
 AKKU_HASZNOS = 0.9  # a névleges kapacitás használható része
 AKKU_HATASFOK = 0.9  # oda-vissza
 
@@ -237,23 +241,48 @@ def koltseg(havonta: Sequence[dict[str, Any]], arak: Arak, kulcs: str = "vetel",
     return ossz
 
 
+def cserek(kwp: float, akku_kwh: float, akku_ar: float, inverter_ar_kwp: float = ALAP_INVERTER_AR_KWP,
+           akku_csere_arany: float = ALAP_AKKU_CSERE_ARANY, csere_ev: int = ALAP_CSERE_EV, evek: int = 25) -> list[dict[str, Any]]:
+    """1.5.1: a futamidő alatti cserék – az inverter és (ha van) az energiatároló `csere_ev` évente (a 12., 24. …
+    évben); a tárolócsere a mai ár `akku_csere_arany`-szorosa (az árak csökkenését is beleértve). 0 év: nincs csere."""
+    ki: list[dict[str, Any]] = []
+    if csere_ev <= 0:
+        return ki
+    for ev in range(csere_ev, evek + 1, csere_ev):
+        if kwp > 0 and inverter_ar_kwp > 0:
+            ki.append({"ev": ev, "mi": "inverter", "ft": round(kwp * inverter_ar_kwp)})
+        if akku_kwh > 0 and akku_ar > 0 and akku_csere_arany > 0:
+            ki.append({"ev": ev, "mi": "energiatároló", "ft": round(akku_kwh * akku_ar * akku_csere_arany)})
+    return ki
+
+
 def megterules(evi_megtakaritas: float, beruhazas: float, degradacio: float = ALAP_DEGRADACIO,
-               aremelkedes: float = 0.0, evek: int = 25) -> dict[str, Any]:
-    """Egyszerű megtérülés: az évi megtakarítás a termeléssel együtt romlik, az árral együtt nő. Kamat, inverter-
-    vagy tárolócsere nélkül."""
+               aremelkedes: float = 0.0, evek: int = 25, csere: Sequence[dict[str, Any]] = ()) -> dict[str, Any]:
+    """Megtérülés: az évi megtakarítás a termeléssel együtt romlik, az árral együtt nő; a cserék (1.5.1) az adott év
+    végén levonódnak. Megtérülés = az az időpont, ahonnan az egyenleg a futamidő végéig már nem megy nulla alá (egy
+    későbbi csere visszaviheti a mínuszba). Kamat nélkül."""
+    csere_ev: dict[int, float] = {}
+    for c in csere:
+        csere_ev[c["ev"]] = csere_ev.get(c["ev"], 0.0) + c["ft"]
     ossz = -beruhazas
-    ev_megt: float | None = None
-    egyenleg = {}
+    sor = []  # (év eleji egyenleg, évi megtakarítás, év végi egyenleg)
     for ev in range(1, evek + 1):
         s = evi_megtakaritas * (1 - degradacio) ** (ev - 1) * (1 + aremelkedes) ** (ev - 1)
-        elozo = ossz
-        ossz += s
-        if ev_megt is None and ossz >= 0 and s > 0:
-            ev_megt = ev - 1 + (-elozo) / s
-        if ev in (10, 20, 25):
-            egyenleg[ev] = round(ossz)
+        eleje = ossz
+        ossz += s - csere_ev.get(ev, 0.0)
+        sor.append((eleje, s, ossz))
+    ev_megt: float | None = None
+    if sor and sor[-1][2] >= 0:
+        k = len(sor) - 1  # a legkorábbi év, amelytől minden év végi egyenleg ≥ 0
+        while k > 0 and sor[k - 1][2] >= 0:
+            k -= 1
+        eleje, s, _ = sor[k]
+        ev_megt = k if eleje >= 0 else k + ((-eleje) / s if s > 0 else 1.0)
+        ev_megt = min(ev_megt, k + 1.0)
+    egyenleg = {ev: round(sor[ev - 1][2]) for ev in (10, 20, 25) if ev <= len(sor)}
     return {"beruhazas": round(beruhazas), "ev": round(ev_megt, 1) if ev_megt is not None else None,
-            "egyenleg_10": egyenleg.get(10), "egyenleg_20": egyenleg.get(20), "egyenleg_25": egyenleg.get(25)}
+            "egyenleg_10": egyenleg.get(10), "egyenleg_20": egyenleg.get(20), "egyenleg_25": egyenleg.get(25),
+            "cserek": list(csere), "csere_20": round(sum(c["ft"] for c in csere if c["ev"] <= 20))}
 
 
 # --- fogyasztási év összeállítása ---------------------------------------------------------------------------------
@@ -295,7 +324,9 @@ KWP_VALTOZATOK = (2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0)
 
 def teljes(idopontok: Sequence[datetime], fogyasztas: Sequence[float], lat: float, lon: float, tz: tzinfo,
            r: Rendszer, arak: Arak, kwp_ar: float = ALAP_KWP_AR, akku_ar: float = ALAP_AKKU_AR,
-           tamogatas: float = 0.0, aremelkedes: float = 0.0, pv: Sequence[float] | None = None) -> dict[str, Any]:
+           tamogatas: float = 0.0, aremelkedes: float = 0.0, pv: Sequence[float] | None = None,
+           inverter_ar_kwp: float = ALAP_INVERTER_AR_KWP, akku_csere_arany: float = ALAP_AKKU_CSERE_ARANY,
+           csere_ev: int = ALAP_CSERE_EV) -> dict[str, Any]:
     """A felugró ablak minden adata: a választott rendszer, havi bontás, tároló- és méretváltozatok, megtérülés.
     `pv`: az 1 kWp-s termelés, ha már ki van számolva (a tájolás nem változott)."""
     if pv is None:
@@ -309,7 +340,9 @@ def teljes(idopontok: Sequence[datetime], fogyasztas: Sequence[float], lat: floa
         megt = alap_ft - uj
         beruh = max(0.0, rr.kwp * kwp_ar + rr.akku_kwh * akku_ar - tamogatas)
         return {"kwp": rr.kwp, "akku_kwh": rr.akku_kwh, **e.szotar(), "koltseg_ft": round(uj), "megtakaritas_ft": round(megt),
-                "export_bevetel_ft": round(e.export * arak.atveteli), "megterules": megterules(megt, beruh, aremelkedes=aremelkedes),
+                "export_bevetel_ft": round(e.export * arak.atveteli), "megterules": megterules(
+                    megt, beruh, aremelkedes=aremelkedes,
+                    csere=cserek(rr.kwp, rr.akku_kwh, akku_ar, inverter_ar_kwp, akku_csere_arany, csere_ev)),
                 "_havonta": e.havonta}
 
     fo = egy(r)
@@ -328,7 +361,8 @@ def teljes(idopontok: Sequence[datetime], fogyasztas: Sequence[float], lat: floa
     return {"rendszer": {"kwp": r.kwp, "irany": r.irany, "doles": r.doles, "kelet_nyugat": r.kelet_nyugat,
                          "akku_kwh": r.akku_kwh, "export_kw": r.export_kw},
             "arak": {"rezsi": arak.rezsi, "piaci": arak.piaci, "napi_keret": arak.napi_keret, "atveteli": arak.atveteli,
-                     "kwp_ar": kwp_ar, "akku_ar": akku_ar, "tamogatas": tamogatas, "aremelkedes": aremelkedes},
+                     "kwp_ar": kwp_ar, "akku_ar": akku_ar, "tamogatas": tamogatas, "aremelkedes": aremelkedes,
+                     "inverter_ar_kwp": inverter_ar_kwp, "akku_csere_arany": akku_csere_arany, "csere_ev": csere_ev},
             "alap_koltseg_ft": round(alap_ft), "eredmeny": fo, "havonta": havonta,
             "akku_valtozatok": valt_akku, "kwp_valtozatok": valt_kwp,
             "fajlagos_kwh_kwp": round(sum(pv), 0)}

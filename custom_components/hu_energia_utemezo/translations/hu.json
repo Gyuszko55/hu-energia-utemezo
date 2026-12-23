@@ -346,6 +346,18 @@
         "kelet_nyugat": {
           "name": "Kelet–nyugat",
           "description": "Fele kelet, fele nyugat felé."
+        },
+        "inverter_ar_kwp": {
+          "name": "Invertercsere ára",
+          "description": "Ft/kWp, a csere évében (alap 75 000)."
+        },
+        "akku_csere_szazalek": {
+          "name": "Tárolócsere ára",
+          "description": "A mai tárolóár %-ában (alap 70)."
+        },
+        "csere_ev": {
+          "name": "Csere gyakorisága",
+          "description": "Inverter és energiatároló cseréje ennyi évente (alap 12; 0 = nincs csere)."
         }
       }
     }
