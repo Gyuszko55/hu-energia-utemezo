@@ -155,3 +155,29 @@ def test_koordinator_hazmero_nelkul():
     k = koord({}, {}, {})
     with pytest.raises(ValueError, match="nincs_hazmero"):
         asyncio.run(k.napelem_szimulacio({}))
+
+
+def test_cserek_lista():
+    c = N.cserek(4, 10, 250_000)
+    assert c == [{"ev": 12, "mi": "inverter", "ft": 300_000}, {"ev": 12, "mi": "energiatároló", "ft": 1_750_000},
+                 {"ev": 24, "mi": "inverter", "ft": 300_000}, {"ev": 24, "mi": "energiatároló", "ft": 1_750_000}]
+    assert N.cserek(4, 0, 250_000) == [{"ev": 12, "mi": "inverter", "ft": 300_000}, {"ev": 24, "mi": "inverter", "ft": 300_000}]
+    assert N.cserek(4, 10, 250_000, csere_ev=0) == []
+
+
+def test_megterules_cserevel():
+    # 100 e/év, 500 e beruházás: cserék nélkül 5 év; a 12. évi 300 e-s csere nem viszi mínuszba (12 év végén +600 e)
+    m = N.megterules(100_000, 500_000, degradacio=0.0, csere=[{"ev": 12, "mi": "inverter", "ft": 300_000}])
+    assert m["ev"] == pytest.approx(5.0) and m["egyenleg_20"] == 1_200_000 and m["csere_20"] == 300_000
+    # nagy csere, ami visszaviszi a mínuszba: a megtérülés a csere utáni újbóli nullátlépés
+    m = N.megterules(100_000, 500_000, degradacio=0.0, csere=[{"ev": 8, "mi": "energiatároló", "ft": 900_000}])
+    assert m["ev"] == pytest.approx(14.0)  # 8. év vége: −600 e → 14. év végére 0
+    assert N.megterules(100_000, 2_000_000, degradacio=0.0, csere=[{"ev": 12, "mi": "x", "ft": 900_000}])["ev"] is None
+
+
+def test_teljes_cserevel_rosszabb(ev, pv_del):
+    idok, fogy, _ = ev
+    r = N.Rendszer(kwp=4, akku_kwh=10, doles=35)
+    a = N.teljes(idok, fogy, LAT, LON, TZ, r, N.Arak(), pv=pv_del, csere_ev=0)["eredmeny"]["megterules"]
+    b = N.teljes(idok, fogy, LAT, LON, TZ, r, N.Arak(), pv=pv_del)["eredmeny"]["megterules"]
+    assert b["egyenleg_20"] == a["egyenleg_20"] - 300_000 - 1_750_000 and b["csere_20"] == 2_050_000

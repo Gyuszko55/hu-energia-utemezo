@@ -24,7 +24,7 @@
  * kep: /hu_energia_utemezo/haz.jpg       # fotó a házrajz helyett (nem kötelező)
  * teljes: true                          # önálló dashboard (panel nézet): teljes magasság, középre igazítva
  */
-const VERZIO = "1.15.0";
+const VERZIO = "1.15.1";
 /* 1.14.0: hosszú távú megtakarítás és tanulás (Energia-ütemező 1.4.0+) */
 /* 1.13.0: kísérleti egzakt összevetés sora (Energia-ütemező 1.3.0+) */
 /* 1.12.0: előrejelzés pontossága (Energia-ütemező 1.2.0+) */
@@ -491,7 +491,7 @@ class EnergiaKozpontKartya extends HTMLElement {
     if (!this._szim) {
       /* árak a Rezsikövető villanyfiókjából, ha van (rezsicsökkentett ár csak a keret alatt látszik: különben alapérték) */
       const f = (this._haz?.fiokok || []).find((x) => x.kozmu === "villany" && x.piaci_ar && !x.megszunt);
-      const p = { kwp: 4, irany: "0", doles: "30", akku_kwh: "0", export: true, kwp_ar: 380000, akku_ar: 250000, tamogatas: 0, atveteli_ar: 5 };
+      const p = { kwp: 4, irany: "0", doles: "30", akku_kwh: "0", export: true, kwp_ar: 380000, akku_ar: 250000, tamogatas: 0, atveteli_ar: 5, inverter_ar_kwp: 75000, akku_csere_szazalek: 70, csere_ev: 12 };
       if (f) { p.piaci_ar = Number(f.piaci_ar); if (f.aktualis_ar && Number(f.aktualis_ar) < Number(f.piaci_ar)) p.rezsi_ar = Number(f.aktualis_ar); p.fiok = f.nev; }
       this._szim = { p, e: null, tolt: false, hiba: null, n: 0 };
     }
@@ -499,7 +499,8 @@ class EnergiaKozpontKartya extends HTMLElement {
   }
   async _szimFuttat() {
     const z = this._szimAllapot(), p = z.p, n = ++z.n;
-    const d = { kwp: p.kwp, doles: Number(p.doles), akku_kwh: Number(p.akku_kwh), kwp_ar: p.kwp_ar, akku_ar: p.akku_ar, tamogatas: p.tamogatas, atveteli_ar: p.atveteli_ar };
+    const d = { kwp: p.kwp, doles: Number(p.doles), akku_kwh: Number(p.akku_kwh), kwp_ar: p.kwp_ar, akku_ar: p.akku_ar, tamogatas: p.tamogatas, atveteli_ar: p.atveteli_ar,
+      inverter_ar_kwp: p.inverter_ar_kwp, akku_csere_szazalek: p.akku_csere_szazalek, csere_ev: p.csere_ev };
     if (p.irany === "kn") d.kelet_nyugat = true; else d.irany = Number(p.irany);
     if (!p.export) d.export_kw = 0;
     if (p.rezsi_ar) d.rezsi_ar = p.rezsi_ar;
@@ -529,16 +530,19 @@ class EnergiaKozpontKartya extends HTMLElement {
         <div class="mz teljes"><button type="button" class="kp-sor ${p.export ? "be" : ""}" data-szim-b="export" aria-pressed="${p.export}"><span class="mz-c">Visszatáplálás a hálózatba<small>Ki: a többlet elvész (ahol a hálózat nem fogad be)</small></span><span class="csuszka"><i></i></span></button></div></div></div>
       <div class="mz-blokk"><div class="mz-fej">Költségek – becslés, írd át az árajánlat szerint</div><div class="mz-racs">
         ${szamMezo("kwp_ar", "Napelem ára", "Ft/kWp", 10000, "kivitelezéssel, inverterrel")}${szamMezo("akku_ar", "Energiatároló ára", "Ft/kWh", 10000)}
-        ${szamMezo("tamogatas", "Támogatás", "Ft", 100000, "a beruházásból levonva")}${szamMezo("atveteli_ar", "Átvételi ár", "Ft/kWh", 0.5, "a visszatáplált energiáért (bruttó elszámolás)")}</div></div>`;
+        ${szamMezo("tamogatas", "Támogatás", "Ft", 100000, "a beruházásból levonva")}${szamMezo("atveteli_ar", "Átvételi ár", "Ft/kWh", 0.5, "a visszatáplált energiáért (bruttó elszámolás)")}</div>
+        <div class="mz-fej" style="margin-top:14px">Cserék a futamidő alatt</div><div class="mz-racs">
+        ${szamMezo("csere_ev", "Csere gyakorisága", "év", 1, "inverter és tároló ennyi évente; 0 = nem számol cserével")}${szamMezo("inverter_ar_kwp", "Invertercsere ára", "Ft/kWp", 5000, "a csere évében")}
+        ${szamMezo("akku_csere_szazalek", "Tárolócsere ára", "%", 5, "a mai tárolóár százalékában")}</div></div>`;
     if (z.hiba) ki += `<div class="p-nincs">A szimuláció nem sikerült: ${esc(z.hiba)}</div>`;
     if (!e) return ki + `<div class="p-graf ures">${z.tolt ? "Számolás… (az első egy-két másodperc)" : "Nincs eredmény"}</div></div>`;
     ki += `<div class="p-csop">Eredmény${z.tolt ? " · számolás…" : ""}</div><div class="sz-racs ${z.tolt ? "tolt" : ""}">
       ${doboz("Megtakarítás", `${eFt(r.megtakaritas_ft)}/év`, `most ${eFt(e.alap_koltseg_ft)}/év a villany`, true)}
-      ${doboz("Megtérülés", evTxt(m), `beruházás ${eFt(m?.beruhazas)}`)}
+      ${doboz("Megtérülés", evTxt(m), `beruházás ${eFt(m?.beruhazas)}${m?.csere_20 ? ` + cserék ${eFt(m.csere_20)}` : ""}`)}
       ${doboz("Éves termelés", `${szam(r.termeles_kwh, 0)} kWh`, `${szam(e.fajlagos_kwh_kwp, 0)} kWh/kWp`)}
       ${doboz("Önellátás", szazalek(r.onellatas), "a fogyasztásból napelemről")}
       ${doboz("Saját felhasználás", szazalek(r.onfogyasztas), "a termelésből a házban")}
-      ${doboz("20 év mérlege", eFt(m?.egyenleg_20), "megtakarítás − beruházás", (m?.egyenleg_20 || 0) > 0)}</div>
+      ${doboz("20 év mérlege", eFt(m?.egyenleg_20), m?.csere_20 ? "megtakarítás − beruházás − cserék" : "megtakarítás − beruházás", (m?.egyenleg_20 || 0) > 0)}</div>
       <div class="p-graf">${szimGraf(e.havonta)}<div class="p-jel"><span class="pt" style="background:#7f95ad"></span>fogyasztás <span class="pt" style="background:#ffcf4d"></span>termelés <span class="pt" style="background:#8cff6b"></span>ebből a házban (kWh/hó)</div></div>`;
     const sor = (c, v, al, jo) => `<div class="p-sor"><div class="p-c">${esc(c)}${al ? `<div class="p-al">${esc(al)}</div>` : ""}</div><div class="p-e ${jo ? "jo" : ""}">${esc(v)}</div></div>`;
     ki += `<div class="p-csop">Energiatároló-változatok (${szam(p.kwp, 1)} kWp)</div>` + e.akku_valtozatok.map((v) =>
@@ -552,17 +556,18 @@ class EnergiaKozpontKartya extends HTMLElement {
       sor("Visszatáplálás", `${szam(r.export_kwh, 0)} kWh`, `${eFt(r.export_bevetel_ft)} átvételi áron`),
       r.elvesz_kwh ? sor("Elvesző többlet", `${szam(r.elvesz_kwh, 0)} kWh`, "visszatáplálás nélkül") : "",
       sor("Vételezés a hálózatból", `${szam(r.vetel_kwh, 0)} kWh`),
-      sor("Villanyköltség napelemmel", `${eFt(r.koltseg_ft)}/év`, `most ${eFt(e.alap_koltseg_ft)}/év (alapdíj nélkül)`)].join("");
+      sor("Villanyköltség napelemmel", `${eFt(r.koltseg_ft)}/év`, `most ${eFt(e.alap_koltseg_ft)}/év (alapdíj nélkül)`),
+      ...(m?.cserek || []).map((c) => sor(`${nagy(c.mi)}csere a ${c.ev}. évben`, eFt(c.ft), c.ev > 20 ? "a 20 éves mérlegen túl" : null))].join("");
     const a = e.arak, al = e.alap || {};
     ki += `<div class="p-leiras">Feltevések: ${esc(datum(al.tol))} – ${esc(datum(al.ig))} óránkénti fogyasztás (${szam((al.lefedettseg || 0) * 100, 0)} % mért, a többi pótolva);
       átlagos magyarországi besugárzás (déli, 35°: ≈1275 kWh/kWp/év, évről évre ±10 %); havi elszámolás ${szam(a.napi_keret, 2)} kWh/nap rezsikerettel: ${szam(a.rezsi, 2)} Ft/kWh, fölötte ${szam(a.piaci, 2)} Ft/kWh${p.fiok ? ` (${esc(p.fiok)})` : ""};
-      visszatáplálás ${szam(a.atveteli, 1)} Ft/kWh. Nem számol kamattal, inverter- és tárolócserével; a megtérülésben évi 0,5 % teljesítménycsökkenés van. Egy energiatároló a mostani rezsiárak mellett ritkán térül meg.</div></div>`;
+      visszatáplálás ${szam(a.atveteli, 1)} Ft/kWh. ${a.csere_ev ? `A megtérülés az inverter${Number(p.akku_kwh) ? " és a tároló" : ""} ${a.csere_ev} évenkénti cseréjével számol (inverter ${szam(a.inverter_ar_kwp, 0)} Ft/kWp${Number(p.akku_kwh) ? `, tároló a mai ár ${szam(a.akku_csere_arany * 100, 0)} %-a` : ""}); ` : "Cserével nem számol; "}kamattal nem; évi 0,5 % teljesítménycsökkenéssel igen. A megtérülés az az idő, ahonnan az egyenleg már nem fordul mínuszba. Egy energiatároló a mostani rezsiárak mellett ritkán térül meg.</div></div>`;
     return ki;
   }
   _szimEsemenyek() {
     const R = this.shadowRoot, z = this._szim; if (!z || !R.querySelector(".szim")) return;
     const szamE = (t) => { const v = parseFloat(String(t).replace(/\s/g, "").replace(",", ".")); return isNaN(v) ? null : v; };
-    const hatar = { kwp: [0.5, 50], kwp_ar: [0, 2e6], akku_ar: [0, 2e6], tamogatas: [0, 5e7], atveteli_ar: [0, 200] };
+    const hatar = { kwp: [0.5, 50], kwp_ar: [0, 2e6], akku_ar: [0, 2e6], tamogatas: [0, 5e7], atveteli_ar: [0, 200], csere_ev: [0, 30], inverter_ar_kwp: [0, 1e6], akku_csere_szazalek: [0, 200] };
     const beall = (mezo, v) => { const [mn, mx] = hatar[mezo]; z.p[mezo] = Number(Math.min(mx, Math.max(mn, v)).toFixed(3)); this._szimKesleltet(); };
     R.querySelectorAll("[data-szim-v]").forEach((b) => b.addEventListener("click", () => {
       z.p[b.dataset.szimV] = b.dataset.ertek; b.parentElement.querySelectorAll(".vl").forEach((x) => x.classList.toggle("be", x === b)); this._szimKesleltet(); }));

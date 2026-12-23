@@ -53,7 +53,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.services.async_register(DOMAIN, "napelem_szimulacio", _napelem, supports_response=SupportsResponse.ONLY,
                                  schema=vol.Schema({vol.Optional(k): szam for k in (
                                      "kwp", "irany", "doles", "akku_kwh", "export_kw", "rezsi_ar", "piaci_ar", "napi_keret",
-                                     "atveteli_ar", "kwp_ar", "akku_ar", "tamogatas", "aremelkedes")} | {vol.Optional("kelet_nyugat"): cv.boolean}))
+                                     "atveteli_ar", "kwp_ar", "akku_ar", "tamogatas", "aremelkedes", "inverter_ar_kwp", "akku_csere_szazalek",
+                                     "csere_ev")} | {vol.Optional("kelet_nyugat"): cv.boolean}))
     await kartya_regisztral(hass)
     return True
 

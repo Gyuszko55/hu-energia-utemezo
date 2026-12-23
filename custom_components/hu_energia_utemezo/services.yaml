@@ -104,6 +104,30 @@ napelem_szimulacio:
           max: 0.3
           step: 0.01
           mode: box
+    inverter_ar_kwp:
+      selector:
+        number:
+          min: 0
+          max: 1000000
+          step: 1000
+          unit_of_measurement: "Ft/kWp"
+          mode: box
+    akku_csere_szazalek:
+      selector:
+        number:
+          min: 0
+          max: 200
+          step: 5
+          unit_of_measurement: "%"
+          mode: box
+    csere_ev:
+      selector:
+        number:
+          min: 0
+          max: 30
+          step: 1
+          unit_of_measurement: "év"
+          mode: box
     kelet_nyugat:
       selector:
         boolean:
