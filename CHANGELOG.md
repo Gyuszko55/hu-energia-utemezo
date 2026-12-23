@@ -1,5 +1,14 @@
 # Változásnapló
 
+## 1.5.0 – 2026-12-23
+
+- **Napelemes szimuláció – „mi lenne, ha…”:** új `napelem_szimulacio` szolgáltatás (csak válasz) és a *Ház és rezsi* kártya (1.15.0) *Napelem és energiatároló* csempéjén, ha nincs napelem, egy szimulátor. A házmérő elmúlt egy évének óránkénti statisztikájával (a hiányzó órákat a hónap+óra átlagával pótolja) és a beépített magyarországi besugárzási táblázattal (déli, 35°: ≈1275 kWh/kWp/év, havonta) számol – a földrajzi hely a Home Assistant beállításából, semmi nem megy ki külső szolgáltatáshoz.
+  - Termelés óránként: napállás, tiszta égboltos besugárzás napi felhőzöttségi szorzóval, a panel síkjára vetítve (tájolás, dőlés, kelet–nyugat kiosztás), havonta a táblázatra hangolva.
+  - Óránkénti mérleg: azonnali saját felhasználás, energiatároló (töltés a többletből, merítés a hiányra, 90 % körhatásfok, 90 % használható kapacitás), visszatáplálás (tiltható), vételezés.
+  - Költség havi elszámolással: a rezsicsökkentett sáv (napi keret × napok) és a fölötti ár a Rezsikövető villanyfiókjából, ha van; a visszatáplálás átvételi áron (bruttó elszámolás).
+  - Eredmény: éves megtakarítás, megtérülés (évi 0,5 % teljesítménycsökkenéssel, kamat és cserék nélkül), 20 éves mérleg, önellátás és saját felhasználás, havi grafikon, energiatároló-változatok (0/5/10/15 kWh) és méretek (2–10 kWp).
+- 314 teszt.
+
 ## 1.4.1 – 2026-12-22
 
 - **Javítás – Éves megtakarítás:** a gazdaságossági elemzés `ft` mezője eddig csak az ismert árú futások költségét adta össze, így ha a futások nagy részének nem volt ára (a régi, órás adatból visszatöltött futásoknak nincs), félrevezetően kicsi összeget mutatott (pl. 457 kWh mellett 3 Ft). Mostantól a teljes költség csak akkor szerepel, ha az energia legalább 95 %-ának ismert az ára; az ismert részt az új `ismert_ar_kwh` és `ismert_ar_ft` mező mutatja. A vezérlést nem érintette.

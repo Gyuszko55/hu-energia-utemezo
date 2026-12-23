@@ -12,7 +12,9 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.core import Event, HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
+import voluptuous as vol
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
@@ -35,6 +37,23 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         return {"utemezok": ki}
 
     hass.services.async_register(DOMAIN, "terv", _terv, supports_response=SupportsResponse.ONLY)
+
+    async def _napelem(call: ServiceCall) -> ServiceResponse:
+        """1.5.0: napelemes szimuláció az első betöltött ütemező házmérőjével."""
+        entries = hass.config_entries.async_loaded_entries(DOMAIN)
+        if not entries:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="nincs_utemezo")
+        try:
+            return await entries[0].runtime_data.napelem_szimulacio(dict(call.data))
+        except ValueError as err:
+            kulcs = str(err) if str(err) in ("nincs_hazmero", "keves_adat") else "szimulacio_hiba"
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key=kulcs) from err
+
+    szam = vol.Coerce(float)
+    hass.services.async_register(DOMAIN, "napelem_szimulacio", _napelem, supports_response=SupportsResponse.ONLY,
+                                 schema=vol.Schema({vol.Optional(k): szam for k in (
+                                     "kwp", "irany", "doles", "akku_kwh", "export_kw", "rezsi_ar", "piaci_ar", "napi_keret",
+                                     "atveteli_ar", "kwp_ar", "akku_ar", "tamogatas", "aremelkedes")} | {vol.Optional("kelet_nyugat"): cv.boolean}))
     await kartya_regisztral(hass)
     return True
 

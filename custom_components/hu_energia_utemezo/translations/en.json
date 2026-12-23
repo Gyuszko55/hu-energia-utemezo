@@ -286,6 +286,82 @@
     "terv": {
       "name": "Plan",
       "description": "The plan of every scheduled device with quarter-hours and reasons (response only)."
+    },
+    "napelem_szimulacio": {
+      "name": "Solar simulation",
+      "description": "What if there were solar panels (and a battery): with the house meter's hourly consumption over the past year and a built-in Hungarian irradiation table (response only).",
+      "fields": {
+        "kwp": {
+          "name": "PV size",
+          "description": "Peak power in kWp (default 4)."
+        },
+        "irany": {
+          "name": "Azimuth",
+          "description": "Degrees: 0 = south, −90 = east, +90 = west."
+        },
+        "doles": {
+          "name": "Tilt",
+          "description": "Degrees (default 35)."
+        },
+        "akku_kwh": {
+          "name": "Battery",
+          "description": "Nominal capacity in kWh (0 = none)."
+        },
+        "export_kw": {
+          "name": "Export limit",
+          "description": "kW; 0 = no export; empty = no limit."
+        },
+        "rezsi_ar": {
+          "name": "Discounted price",
+          "description": "HUF/kWh (default A1)."
+        },
+        "piaci_ar": {
+          "name": "Above-allowance price",
+          "description": "HUF/kWh (default A1)."
+        },
+        "napi_keret": {
+          "name": "Daily allowance",
+          "description": "kWh/day (default 6.91)."
+        },
+        "atveteli_ar": {
+          "name": "Feed-in price",
+          "description": "HUF/kWh for exported energy (gross billing)."
+        },
+        "kwp_ar": {
+          "name": "PV price",
+          "description": "HUF/kWp installed."
+        },
+        "akku_ar": {
+          "name": "Battery price",
+          "description": "HUF/kWh."
+        },
+        "tamogatas": {
+          "name": "Subsidy",
+          "description": "HUF, deducted from the investment."
+        },
+        "aremelkedes": {
+          "name": "Yearly price increase",
+          "description": "Fraction, e.g. 0.03 = 3 %/year."
+        },
+        "kelet_nyugat": {
+          "name": "East–west",
+          "description": "Half facing east, half west."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "nincs_utemezo": {
+      "message": "No Energy Scheduler is loaded."
+    },
+    "nincs_hazmero": {
+      "message": "The simulation needs a house power meter in the scheduler."
+    },
+    "keves_adat": {
+      "message": "The house meter has less than 4 weeks of hourly statistics."
+    },
+    "szimulacio_hiba": {
+      "message": "The simulation failed."
     }
   }
 }

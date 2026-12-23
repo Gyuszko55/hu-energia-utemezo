@@ -286,6 +286,82 @@
     "terv": {
       "name": "Terv",
       "description": "Az összes ütemezett eszköz terve negyedórákkal, indoklással (csak válasz)."
+    },
+    "napelem_szimulacio": {
+      "name": "Napelemes szimuláció",
+      "description": "Mi lenne, ha napelem (és energiatároló) lenne: a házmérő elmúlt egy évének óránkénti fogyasztásával, a beépített magyarországi besugárzási táblázattal (csak válasz).",
+      "fields": {
+        "kwp": {
+          "name": "Napelem teljesítmény",
+          "description": "Csúcsteljesítmény kWp-ben (alap 4)."
+        },
+        "irany": {
+          "name": "Tájolás",
+          "description": "Fok: 0 = dél, −90 = kelet, +90 = nyugat."
+        },
+        "doles": {
+          "name": "Dőlésszög",
+          "description": "Fok (alap 35)."
+        },
+        "akku_kwh": {
+          "name": "Energiatároló",
+          "description": "Névleges kapacitás kWh-ban (0 = nincs)."
+        },
+        "export_kw": {
+          "name": "Visszatáplálási korlát",
+          "description": "kW; 0 = nem táplálhat vissza; üresen nincs korlát."
+        },
+        "rezsi_ar": {
+          "name": "Rezsicsökkentett ár",
+          "description": "Ft/kWh (alap A1)."
+        },
+        "piaci_ar": {
+          "name": "Keret fölötti ár",
+          "description": "Ft/kWh (alap A1)."
+        },
+        "napi_keret": {
+          "name": "Napi rezsikeret",
+          "description": "kWh/nap (alap 6,91)."
+        },
+        "atveteli_ar": {
+          "name": "Átvételi ár",
+          "description": "Ft/kWh a visszatáplált energiáért (bruttó elszámolás)."
+        },
+        "kwp_ar": {
+          "name": "Napelem ára",
+          "description": "Ft/kWp kivitelezéssel."
+        },
+        "akku_ar": {
+          "name": "Energiatároló ára",
+          "description": "Ft/kWh."
+        },
+        "tamogatas": {
+          "name": "Támogatás",
+          "description": "Ft, a beruházásból levonva."
+        },
+        "aremelkedes": {
+          "name": "Évi áremelkedés",
+          "description": "Tört, pl. 0,03 = 3 %/év."
+        },
+        "kelet_nyugat": {
+          "name": "Kelet–nyugat",
+          "description": "Fele kelet, fele nyugat felé."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "nincs_utemezo": {
+      "message": "Nincs betöltött Energia-ütemező."
+    },
+    "nincs_hazmero": {
+      "message": "A szimulációhoz az ütemezőben házmérő (ház teljesítménye) kell."
+    },
+    "keves_adat": {
+      "message": "A házmérőnek még kevés (4 hétnél rövidebb) óránkénti statisztikája van."
+    },
+    "szimulacio_hiba": {
+      "message": "A szimuláció nem sikerült."
     }
   }
 }
