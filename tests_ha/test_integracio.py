@@ -154,3 +154,32 @@ async def test_egzakt_osszevetes(hass: HomeAssistant) -> None:
     allapot = next(e.entity_id for e in er.async_entries_for_config_entry(reg, entry.entry_id) if e.translation_key == "allapot")
     egz = hass.states.get(allapot).attributes["egzakt"]
     assert egz["allapot"] == "optimalis" and egz["egzakt_ft"] <= egz["heurisztika_ft"] + 0.05
+
+
+async def test_napelem_szimulacio_szolgaltatas(hass: HomeAssistant) -> None:
+    """1.5.0: a szolgáltatás regisztrálva van; recorder-statisztika nélkül érthető hibát ad (kevés adat)."""
+    from unittest.mock import patch
+
+    from homeassistant.components import recorder as R
+    from homeassistant.components.recorder import statistics
+    from homeassistant.exceptions import ServiceValidationError
+
+    await _beallit(hass, _entry())
+    assert hass.services.has_service(DOMAIN, "napelem_szimulacio")
+
+    class Inst:
+        async def async_add_executor_job(self, fn, *args):
+            return fn(*args)
+
+    with patch.object(R, "get_instance", lambda h: Inst()), patch.object(statistics, "statistics_during_period", lambda *a, **k: {}), \
+         pytest.raises(ServiceValidationError) as hiba:
+        await hass.services.async_call(DOMAIN, "napelem_szimulacio", {"kwp": 4}, blocking=True, return_response=True)
+    assert hiba.value.translation_key == "keves_adat"
+
+    t0 = dt_util.utcnow().replace(minute=0, second=0, microsecond=0) - timedelta(days=60)
+    stat = {"sensor.haz": [{"start": (t0 + timedelta(hours=i)).timestamp(), "mean": 500.0} for i in range(60 * 24)]}
+    with patch.object(R, "get_instance", lambda h: Inst()), patch.object(statistics, "statistics_during_period", lambda *a, **k: stat):
+        v = await hass.services.async_call(DOMAIN, "napelem_szimulacio", {"kwp": 3, "akku_kwh": 5, "kelet_nyugat": True},
+                                           blocking=True, return_response=True)
+    assert v["rendszer"]["kelet_nyugat"] is True and v["eredmeny"]["termeles_kwh"] > 0
+    assert v["alap"]["lefedettseg"] < 0.2 and len(v["akku_valtozatok"]) == 4

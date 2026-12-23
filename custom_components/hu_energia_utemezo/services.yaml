@@ -1,1 +1,109 @@
 terv:
+napelem_szimulacio:
+  fields:
+    kwp:
+      selector:
+        number:
+          min: 0.5
+          max: 50
+          step: 0.5
+          unit_of_measurement: "kWp"
+          mode: box
+    irany:
+      selector:
+        number:
+          min: -180
+          max: 180
+          step: 5
+          unit_of_measurement: "°"
+          mode: box
+    doles:
+      selector:
+        number:
+          min: 0
+          max: 90
+          step: 5
+          unit_of_measurement: "°"
+          mode: box
+    akku_kwh:
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: 1
+          unit_of_measurement: "kWh"
+          mode: box
+    export_kw:
+      selector:
+        number:
+          min: 0
+          max: 50
+          step: 0.5
+          unit_of_measurement: "kW"
+          mode: box
+    rezsi_ar:
+      selector:
+        number:
+          min: 0
+          max: 500
+          step: 0.001
+          unit_of_measurement: "Ft/kWh"
+          mode: box
+    piaci_ar:
+      selector:
+        number:
+          min: 0
+          max: 500
+          step: 0.001
+          unit_of_measurement: "Ft/kWh"
+          mode: box
+    napi_keret:
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: 0.01
+          unit_of_measurement: "kWh"
+          mode: box
+    atveteli_ar:
+      selector:
+        number:
+          min: 0
+          max: 200
+          step: 0.1
+          unit_of_measurement: "Ft/kWh"
+          mode: box
+    kwp_ar:
+      selector:
+        number:
+          min: 0
+          max: 2000000
+          step: 1000
+          unit_of_measurement: "Ft"
+          mode: box
+    akku_ar:
+      selector:
+        number:
+          min: 0
+          max: 2000000
+          step: 1000
+          unit_of_measurement: "Ft"
+          mode: box
+    tamogatas:
+      selector:
+        number:
+          min: 0
+          max: 50000000
+          step: 1000
+          unit_of_measurement: "Ft"
+          mode: box
+    aremelkedes:
+      selector:
+        number:
+          min: -0.2
+          max: 0.3
+          step: 0.01
+          mode: box
+    kelet_nyugat:
+      selector:
+        boolean:

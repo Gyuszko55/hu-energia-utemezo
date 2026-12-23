@@ -92,6 +92,8 @@ Kézzel: a `custom_components/hu_energia_utemezo` mappát másold a Home Assista
 
 Az integráció egy irányítópult-kártyát is hoz és magától betölt (0.4.0 óta, külön telepítés nélkül), amely az ütemező, a Rezsikövető és a termosztátok adatait egy képernyőn mutatja: **Működés** (mi történik a házban) és **Költségek** (mibe kerül). Vizuális szerkesztővel, beállítás nélkül is működik. Az ütemezett eszközök csempéjén **tervező** nyílik: 24 órás idővonal árral, eszközönkénti tervvel és korláttal, Azonnal és Vezérlés gombbal, és innen eszköz is felvehető vagy módosítható. Leírás és beállítás: [kartya/README.md](kartya/README.md).
 
+**Napelemes szimuláció (1.5.0):** ahol nincs napelem, a *Napelem és energiatároló* csempe egy „mi lenne, ha…” szimulátort nyit: teljesítmény, tájolás, dőlés, energiatároló, visszatáplálás és költségek alapján a házmérő elmúlt egy évének óránkénti fogyasztásával számolja ki a termelést, az önellátást, a megtakarítást és a megtérülést (energiatároló- és méretváltozatokkal). Beépített magyarországi besugárzási táblázattal dolgozik, a hely a Home Assistant beállításából jön – külső szolgáltatás nem kell. Szolgáltatásként is hívható: `hu_energia_utemezo.napelem_szimulacio`.
+
 <img src="kartya/kepek/szeles.png" width="640" alt="Ház és rezsi kártya (mintaadatokkal)">
 
 ## Biztonság

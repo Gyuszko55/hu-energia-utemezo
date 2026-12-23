@@ -45,6 +45,7 @@ from .motor.merleg import energiamerleg
 from .motor.akku import akku_strategia
 from .motor import osszevetes as O
 from .motor import egzakt as EG
+from .motor import napelem as PV
 
 _LOGGER = logging.getLogger(__name__)
 FESZULTSEG = 230
@@ -872,6 +873,50 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
             eltér = True
         if mindenkepp or eltér:
             await self.hass.services.async_call(eid.split(".")[0], "set_value", {"entity_id": eid, "value": cel}, blocking=True)
+
+    async def napelem_szimulacio(self, p: dict[str, Any]) -> dict[str, Any]:
+        """1.5.0: „mi lenne, ha…” napelem (és energiatároló) a házmérő elmúlt egy évének óránkénti fogyasztásával. A hely
+        a HA beállításából (nem megy ki sehová); a fogyasztás 6 óráig, a tájolásonkénti termelés a fogyasztási évvel
+        együtt gyorsítótárban."""
+        eid = self.beall.get(CONF_HAZ)
+        if not eid or (st := self.hass.states.get(eid)) is None:
+            raise ValueError("nincs_hazmero")
+        most = dt_util.utcnow()
+        tz = dt_util.get_default_time_zone()
+        gy = getattr(self, "_szim_fogy", None)
+        if gy is None or gy["eid"] != eid or most - gy["ido"] > timedelta(hours=6):
+            from homeassistant.components.recorder import get_instance, statistics  # noqa: PLC0415
+            egys = (st.attributes.get("unit_of_measurement") or "").lower()
+            szor = 0.001 if egys == "w" else 1000.0 if egys == "mw" else 1.0
+            stat = await get_instance(self.hass).async_add_executor_job(
+                lambda: statistics.statistics_during_period(self.hass, most - timedelta(days=366), most, {eid}, "hour", None, {"mean"}))
+            pontok = []
+            for x in stat.get(eid, []):
+                t = x["start"]
+                t = dt_util.utc_from_timestamp(t) if isinstance(t, (int, float)) else t
+                if (v := E.szam(x.get("mean"))) is not None:
+                    pontok.append((t, v * szor))
+            if len(pontok) < 24 * 28:
+                raise ValueError("keves_adat")
+            idok, fogy, lef = await self.hass.async_add_executor_job(PV.fogyasztasi_ev, pontok, most, tz)
+            gy = self._szim_fogy = {"eid": eid, "ido": most, "idok": idok, "fogy": fogy, "lef": lef, "pv": {}}
+        szam = lambda k, alap, mn=0.0, mx=1e9: min(mx, max(mn, float(p[k]))) if p.get(k) is not None else alap  # noqa: E731
+        export = p.get("export_kw")
+        r = PV.Rendszer(kwp=szam("kwp", 4.0, 0.5, 50.0), irany=szam("irany", 0.0, -180.0, 180.0), doles=szam("doles", 35.0, 0.0, 90.0),
+                        kelet_nyugat=bool(p.get("kelet_nyugat")), akku_kwh=szam("akku_kwh", 0.0, 0.0, 100.0),
+                        export_kw=None if export is None else max(0.0, float(export)))
+        arak = PV.Arak(rezsi=szam("rezsi_ar", PV.ALAP_REZSI_AR), piaci=szam("piaci_ar", PV.ALAP_PIACI_AR),
+                       napi_keret=szam("napi_keret", PV.ALAP_NAPI_KERET, 0.0, 100.0), atveteli=szam("atveteli_ar", PV.ALAP_ATVETELI_AR))
+        lat, lon = round(self.hass.config.latitude, 2), round(self.hass.config.longitude, 2)
+        kulcs = tuple(PV.iranyok(r))
+        if (pv := gy["pv"].get(kulcs)) is None:
+            pv = gy["pv"][kulcs] = await self.hass.async_add_executor_job(PV.termeles_kwp, gy["idok"], lat, lon, tz, list(kulcs))
+        ki = await self.hass.async_add_executor_job(partial(
+            PV.teljes, gy["idok"], gy["fogy"], lat, lon, tz, r, arak, kwp_ar=szam("kwp_ar", PV.ALAP_KWP_AR),
+            akku_ar=szam("akku_ar", PV.ALAP_AKKU_AR), tamogatas=szam("tamogatas", 0.0), aremelkedes=szam("aremelkedes", 0.0, -0.2, 0.3), pv=pv))
+        ki["alap"] = {"forras": eid, "nev": st.attributes.get("friendly_name") or eid, "tol": dt_util.as_local(gy["idok"][0]).isoformat(),
+                      "ig": dt_util.as_local(gy["idok"][-1] + timedelta(hours=1)).isoformat(), "lefedettseg": round(gy["lef"], 3)}
+        return ki
 
     def valasz(self) -> dict[str, Any]:
         """A `terv` szolgáltatás válasza: a teljes terv, negyedórákkal."""
