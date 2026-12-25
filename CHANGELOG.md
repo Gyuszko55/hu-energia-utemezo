@@ -1,5 +1,9 @@
 # Változásnapló
 
+## 1.5.3 – 2026-12-25
+
+- **Ház és rezsi kártya (1.16.1):** a „Legolcsóbb fogyasztási időpontok” csak a mostani és a tervezett ütemezést mutatja. Kikerült a csempéről az „utoljára …” rész, a részletekből pedig az eszközönkénti „korábbi futások”, „naponta” és „havonta” blokk. Az adatok megmaradnak: a futásnapló és az összesítések a `hu_energia_utemezo.terv` szolgáltatás válaszában, a havi költség és megtakarítás a szenzorokban.
+
 ## 1.5.2 – 2026-12-25
 
 - **Ház és rezsi kártya (1.16.0) – felkészülés a Rezsikövető 2.10.0-ra:** a Rezsikövető 2.10.0-tól a hitel, a lízing és az üzemanyagkártya nem rezsi. A háztartás várható összege ekkor eleve csak a rezsi, az egyéb kiadás külön összegben jön, a fiókok pedig kategóriát kapnak. A kártya ezt felismeri, és nem vonja le még egyszer a hitelt (ami hibás, akár negatív rezsiösszeget adna). A rezsi és az egyéb kiadás szétválasztása a fiók kategóriája szerint történik, így az üzemanyagkártya és a rezsinek vagy nem rezsinek átkapcsolt fiók is jó helyre kerül. Ha az egyéb kiadás nem csak hitel, a blokk címe „Egyéb kiadások”.
