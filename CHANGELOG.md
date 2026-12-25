@@ -1,5 +1,10 @@
 # Változásnapló
 
+## 1.5.4 – 2026-12-25
+
+- **Ház és rezsi kártya (1.17.0) – eszköz törlése a tervezőből:** eddig a tervezőben egy ütemezett eszközt fel lehetett venni és módosítani, törölni viszont csak a Beállítások oldalán lehetett. Mostantól adminnak eszközönként a *Módosítás* mellett *Törlés* gomb is van. Megerősítés után a Home Assistant saját alfiók-törlése fut (ugyanaz, mint a *Beállítások → Eszközök és szolgáltatások → Energia-ütemező → ⋮ → Törlés*): megszűnik az eszköz ütemezése, kapcsolói és szenzorai. Magát a gépet nem kapcsolja ki.
+- Új teszt: a gomb csak adminnak látszik, megerősítés nélkül nem töröl, hibánál a megerősítő lapon marad (Node.js-sel fut, nélküle kimarad).
+
 ## 1.5.3 – 2026-12-25
 
 - **Ház és rezsi kártya (1.16.1):** a „Legolcsóbb fogyasztási időpontok” csak a mostani és a tervezett ütemezést mutatja. Kikerült a csempéről az „utoljára …” rész, a részletekből pedig az eszközönkénti „korábbi futások”, „naponta” és „havonta” blokk. Az adatok megmaradnak: a futásnapló és az összesítések a `hu_energia_utemezo.terv` szolgáltatás válaszában, a havi költség és megtakarítás a szenzorokban.
