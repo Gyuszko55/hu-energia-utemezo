@@ -1,5 +1,11 @@
 # Változásnapló
 
+## 1.5.2 – 2026-12-25
+
+- **Ház és rezsi kártya (1.16.0) – felkészülés a Rezsikövető 2.10.0-ra:** a Rezsikövető 2.10.0-tól a hitel, a lízing és az üzemanyagkártya nem rezsi. A háztartás várható összege ekkor eleve csak a rezsi, az egyéb kiadás külön összegben jön, a fiókok pedig kategóriát kapnak. A kártya ezt felismeri, és nem vonja le még egyszer a hitelt (ami hibás, akár negatív rezsiösszeget adna). A rezsi és az egyéb kiadás szétválasztása a fiók kategóriája szerint történik, így az üzemanyagkártya és a rezsinek vagy nem rezsinek átkapcsolt fiók is jó helyre kerül. Ha az egyéb kiadás nem csak hitel, a blokk címe „Egyéb kiadások”.
+- Régebbi Rezsikövetővel (2.9.x) a kártya változatlanul működik. A fizetendő összeg továbbra is minden fiókot tartalmaz.
+- Új teszt: a kártya a 2.9.x és a 2.10.0 formájú válasszal is ugyanazt a rezsi- és hitelösszeget mutatja (Node.js-sel fut, nélküle kimarad).
+
 ## 1.5.1 – 2026-12-23
 
 - **Napelemes szimuláció – cserék a megtérülésben:** az inverter és az energiatároló cseréje is beszámít (alapból 12 évente: a 12. és a 24. évben). Invertercsere 75 000 Ft/kWp, tárolócsere a mai tárolóár 70 %-a (az árcsökkenéssel együtt) – mindhárom átírható a kártyán (*Cserék a futamidő alatt*) és a szolgáltatásban (`csere_ev`, `inverter_ar_kwp`, `akku_csere_szazalek`; `csere_ev: 0` = cserék nélkül, a régi számítás).
