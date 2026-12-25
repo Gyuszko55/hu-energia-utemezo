@@ -1,5 +1,9 @@
 # Változásnapló
 
+## 1.5.7 – 2026-12-25
+
+- **Ház és rezsi kártya (1.18.2) – tárgyhavi összeg a csempén is:** a *Számla előrejelzése és ellenőrzése* csempén a „Ebben az időszakban várhatóan” és az „Eddig” sor helyett a tárgyhónap összes számlája látszik (pl. „Decemberben 29 610 Ft”), alatta a számlázott és a még nem érkezett rész. Rezsi és egyéb kiadás esetén a rezsi sora és az egyéb kiadás sora is a tárgyhavi összeget mutatja. Régebbi Rezsikövetővel (2.10.3 előtt) a régi sorok maradnak.
+
 ## 1.5.6 – 2026-12-25
 
 - **Ház és rezsi kártya (1.18.1) – tárgyhavi összeg a Számla felugró tetején:** a „Várható ebben az időszakban” és az „Eddig” sor helyett egy sor mutatja a tárgyhónap összes számláját (pl. „Decemberi számlák összesen”). Ez a már megérkezett számlák (ebből a fizetett rész külön) és a számolt, még nem érkezett számlák együtt. A jóváíró, nincs fizetendő számla 0-val számít. Rezsi és egyéb kiadás esetén mindkét blokkban és az „Együtt” blokkban is így látszik. Régebbi Rezsikövetővel (2.10.3 előtt) a régi sorok maradnak.

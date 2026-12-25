@@ -49,4 +49,9 @@ assert.match(jo.e, /^1[\s ]?000 Ft$/);
 // régi Rezsikövető (targyho nélkül): a régi eddig / várható nézet
 const regi = sorok(haz([fiok({ nev: "Gáz", kozmu: "gaz" })]));
 assert.ok(regi.some((x) => x.fej === "Fiókonként · eddig / várható"));
+// 1.18.2: a csempén is a tárgyhónap összege
+const kk = new Kartya(); kk._c = {}; kk._hass = { states: {}, user: {} }; kk._haz = h; kk._utem = null;
+const cs = kk._penz().find((x) => x.cim.startsWith("Számla"));
+assert.match(cs.sor[0], /^Decemberben 33[\s ]?500 Ft$/); assert.match(cs.sor[1], /^számlázott 28[\s ]?000 Ft \+ még nem érkezett ~5[\s ]?500 Ft$/);
+assert.equal(kk._honapBan("2027-01"), "januárban");
 console.log("OK");

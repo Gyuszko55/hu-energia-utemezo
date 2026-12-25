@@ -24,7 +24,7 @@
  * kep: /hu_energia_utemezo/haz.jpg       # fotó a házrajz helyett (nem kötelező)
  * teljes: true                          # önálló dashboard (panel nézet): teljes magasság, középre igazítva
  */
-const VERZIO = "1.18.1";
+const VERZIO = "1.18.2";
 /* 1.14.0: hosszú távú megtakarítás és tanulás (Energia-ütemező 1.4.0+) */
 /* 1.13.0: kísérleti egzakt összevetés sora (Energia-ütemező 1.3.0+) */
 /* 1.12.0: előrejelzés pontossága (Energia-ütemező 1.2.0+) */
@@ -383,8 +383,14 @@ class EnergiaKozpontKartya extends HTMLElement {
     vannak.forEach((f) => { (f.targyho?.szamlak || []).forEach((x) => { const o = x.nincs_fizetendo ? 0 : Math.max(0, x.osszeg_ft || 0);
       szamlazott += o; if (x.fizetve) fizetve += o; }); varhato += f.targyho?.varhato_ft || 0; });
     const ho = this._honapNev(vannak.find((f) => f.targyho)?.targyho?.ho);
-    return { c: `${ho[0].toUpperCase()}${ho.slice(1)} számlák${mi && mi !== "együtt" ? "" : " összesen"}`, e: ft(szamlazott + varhato), ossz: szamlazott + varhato,
+    return { c: `${ho[0].toUpperCase()}${ho.slice(1)} számlák${mi && mi !== "együtt" ? "" : " összesen"}`, e: ft(szamlazott + varhato), ossz: szamlazott + varhato, szamlazott, varhato, th_ho: vannak.find((f) => f.targyho)?.targyho?.ho,
       al: [`számlázott ${ft(szamlazott)}${fizetve ? ` (ebből fizetve ${ft(fizetve)})` : ""}`, varhato ? `számolt, még nem érkezett ~${ft(varhato)}` : null].filter(Boolean).join(" + ") };
+  }
+  /* 1.18.2: „decemberben”, „januárban” – a hónap neve -ban/-ben raggal */
+  _honapBan(ho) {
+    const d = ho ? new Date(`${ho}-01T12:00:00`) : new Date();
+    return ["januárban", "februárban", "márciusban", "áprilisban", "májusban", "júniusban", "júliusban", "augusztusban",
+      "szeptemberben", "októberben", "novemberben", "decemberben"][d.getMonth()];
   }
   /* 1.18.0: a tárgyhónap neve melléknévként („decemberi”) */
   _honapNev(ho) {
@@ -777,15 +783,22 @@ class EnergiaKozpontKartya extends HTMLElement {
     const t = [];
     if (h) {
       const hb = this._hitelBontas(h);
+      /* 1.18.2: a csempén is a tárgyhónap összes számlája (Rezsikövető 2.10.3+), a várható / eddig helyett */
+      const thCsempe = (lista, elotag = "") => { const o = this._targyhoOssz(lista); if (!o) return null;
+        const hoBan = this._honapBan(o.th_ho);
+        return [`${elotag}${elotag ? hoBan : hoBan[0].toUpperCase() + hoBan.slice(1)} ${ft(o.ossz)}`,
+          `számlázott ${ft(o.szamlazott)}${o.varhato ? ` + még nem érkezett ~${ft(o.varhato)}` : ""}`]; };
+      const fkAkt = (h.fiokok || []).filter((f) => !f.megszunt);
       if (hb) {
         const { rezsi: rz, hitel: hi } = hb;
+        const thR = thCsempe(fkAkt.filter((f) => !hi.fiokok.includes(f)), "Rezsi "), thH = this._targyhoOssz(hi.fiokok);
         t.push({ ikon: "mdi:file-document-check-outline", cim: "Számla előrejelzése és ellenőrzése",
-          sor: [`Rezsi ebben az időszakban várhatóan ${ft(rz.varhato_ft)}`, `Eddig ${ft(this._eddig(h))} (fix díjak nélkül)`,
+          sor: [...(thR || [`Rezsi ebben az időszakban várhatóan ${ft(rz.varhato_ft)}`, `Eddig ${ft(this._eddig(h))} (fix díjak nélkül)`]),
             rz.fizetendo_ft ? `Fizetendő rezsi ${ft(rz.fizetendo_ft)}${rz.hatarido ? ", határidő " + nap(rz.hatarido) : ""}` : "Nincs fizetendő rezsiszámla",
-            `${hi.nev}: ${ft(hi.havi_ft)}/hó${hi.fizetendo_ft ? `, fizetendő ${ft(hi.fizetendo_ft)}${hi.hatarido ? " · " + nap(hi.hatarido) : ""}` : ""}`] });
+            `${hi.nev}: ${thH ? ft(thH.ossz) : ft(hi.havi_ft) + "/hó"}${hi.fizetendo_ft ? `, fizetendő ${ft(hi.fizetendo_ft)}${hi.hatarido ? " · " + nap(hi.hatarido) : ""}` : ""}`] });
       } else
       t.push({ ikon: "mdi:file-document-check-outline", cim: "Számla előrejelzése és ellenőrzése",
-        sor: [`Ebben az időszakban várhatóan ${ft(h.varhato_ft)}`, `Eddig ${ft(this._eddig(h))} (fix díjak nélkül)`,
+        sor: [...(thCsempe(fkAkt) || [`Ebben az időszakban várhatóan ${ft(h.varhato_ft)}`, `Eddig ${ft(this._eddig(h))} (fix díjak nélkül)`]),
           h.fizetendo_ft ? `Fizetendő ${ft(h.fizetendo_ft)}${h.kovetkezo_hatarido ? ", határidő " + nap(h.kovetkezo_hatarido) : ""}` : "Nincs fizetendő számla"] });
       const fk = (h.fiokok || []).filter((f) => !f.megszunt);
       const fajta = [...new Set(fk.map((f) => KOZMU[f.kozmu] || f.kozmu))];
