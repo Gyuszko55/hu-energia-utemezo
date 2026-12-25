@@ -24,7 +24,7 @@
  * kep: /hu_energia_utemezo/haz.jpg       # fotó a házrajz helyett (nem kötelező)
  * teljes: true                          # önálló dashboard (panel nézet): teljes magasság, középre igazítva
  */
-const VERZIO = "1.17.0";
+const VERZIO = "1.18.0";
 /* 1.14.0: hosszú távú megtakarítás és tanulás (Energia-ütemező 1.4.0+) */
 /* 1.13.0: kísérleti egzakt összevetés sora (Energia-ütemező 1.3.0+) */
 /* 1.12.0: előrejelzés pontossága (Energia-ütemező 1.2.0+) */
@@ -374,6 +374,34 @@ class EnergiaKozpontKartya extends HTMLElement {
       setTimeout(() => this._betolt(), 2500);
     } catch (e) { u.kuld = false; u.hiba = `Nem sikerült törölni: ${e?.message || e?.body?.message || String(e)}`; }
     this._rajzol();
+  }
+  /* 1.18.0: a tárgyhónap neve melléknévként („decemberi”) */
+  _honapNev(ho) {
+    const d = ho ? new Date(`${ho}-01T12:00:00`) : new Date();
+    return `${d.toLocaleString("hu-HU", { month: "long" })}i`;
+  }
+  /* 1.18.0: egy fiók sora a tárgyhavi számla szerint */
+  _targyhoSor(f) {
+    const th = f.targyho, hitel = f.kozmu === "hitel";
+    const kov = f.kovetkezo_szamla?.datum ? `${hitel ? "következő törlesztő" : "következő számla"} ${nap(f.kovetkezo_szamla.datum)}` : null;
+    const eves = f.varhato_eves_egyenleg_ft ? `várható éves elszámolás ${f.varhato_eves_egyenleg_ft > 0 ? "+" : ""}${ft(f.varhato_eves_egyenleg_ft)}` : null;
+    if (!th) return { c: f.nev, e: "", al: [kov, eves].filter(Boolean).join(" · ") || null };
+    const sz = th.szamlak || [];
+    if (sz.length) {
+      const osszeg = sz.reduce((a, x) => a + (x.osszeg_ft || 0), 0);
+      const rendezve = sz.every((x) => x.fizetve || x.nincs_fizetendo), lejart = sz.some((x) => x.lejart);
+      const fiz = sz.filter((x) => x.fizetve).map((x) => x.fizetve_datum).filter(Boolean).sort().pop();
+      const nyitott = sz.filter((x) => !x.fizetve && !x.nincs_fizetendo);
+      const hatarido = nyitott.map((x) => x.hatarido).filter(Boolean).sort()[0];
+      const allapot = rendezve ? (sz.every((x) => x.nincs_fizetendo) ? "nincs fizetendő" : `fizetve${fiz ? " " + nap(fiz) : ""}`)
+        : lejart ? `lejárt${hatarido ? " · határidő " + nap(hatarido) : ""}` : `befizetendő${hatarido ? " · határidő " + nap(hatarido) : ""}`;
+      return { c: f.nev, e: ft(osszeg), pipa: rendezve, rossz: lejart,
+        al: [`${sz.length > 1 ? sz.length + " számla, " : "számla "}${sz.map((x) => nap(x.kelte)).join(", ")}`, allapot,
+          th.varhato_ft ? `még várható ~${ft(th.varhato_ft)}` : null, eves].filter(Boolean).join(" · ") };
+    }
+    if (th.varhato_ft) return { c: f.nev, e: `~${ft(th.varhato_ft)}`, varhato: true,
+      al: [th.elmaradt ? "késik, még nem érkezett meg" : `esedékes, még nem érkezett${th.varhato_datum ? " · várható " + nap(th.varhato_datum) : ""}`, eves].filter(Boolean).join(" · ") };
+    return { c: f.nev, e: "", al: [`ebben a hónapban nincs ${hitel ? "törlesztő" : "számla"}`, kov, eves].filter(Boolean).join(" · ") };
   }
   _urlapMegse(csend) {
     const u = this._urlap; if (!u) return;
@@ -820,7 +848,7 @@ class EnergiaKozpontKartya extends HTMLElement {
       ? `<div class="p-csop">${esc(r.fej)}</div>`
       : `<div class="p-sor ${r.ent ? "kat" : ""} ${r.halvany ? "halvany" : ""}" ${r.ent ? `data-ent="${esc(r.ent)}"` : ""}>
           <div class="p-c">${esc(r.c)}${r.al ? `<div class="p-al">${esc(r.al)}</div>` : ""}</div>
-          <div class="p-e ${r.jo ? "jo" : ""} ${r.rossz ? "rossz" : ""}">${esc(r.e ?? "")}${r.ent ? '<ha-icon icon="mdi:chevron-right"></ha-icon>' : ""}</div></div>`).join("");
+          <div class="p-e ${r.jo ? "jo" : ""} ${r.rossz ? "rossz" : ""} ${r.varhato ? "varhato" : ""}">${r.pipa ? '<ha-icon class="pipa" icon="mdi:check-circle"></ha-icon>' : ""}${esc(r.e ?? "")}${r.ent ? '<ha-icon icon="mdi:chevron-right"></ha-icon>' : ""}</div></div>`).join("");
     return `<div class="hatter" data-bezar></div>
       <div class="p-ablak ${this._c.teljes ? "nagy-p" : ""}" role="dialog" aria-label="${esc(t.cim)}">
         <div class="p-fej"><div class="ikon kicsi"><ha-icon icon="${this._urlap && this._tervezoKell(k, true) ? (this._urlap.torles ? "mdi:delete-outline" : this._urlap.mod ? "mdi:pencil-outline" : "mdi:plus-circle-outline") : this._tervezoKell(k) ? "mdi:chart-timeline" : t.ikon}"></ha-icon></div><span>${this._urlap && this._tervezoKell(k, true) ? esc(this._urlapCim()) : this._tervezoKell(k) ? "Tervező · Energia-ütemező" : esc(t.cim)}</span>
@@ -1061,7 +1089,13 @@ class EnergiaKozpontKartya extends HTMLElement {
           r.push({ c: "Fizetendő", e: ft(h.fizetendo_ft), al: h.kovetkezo_hatarido ? `legközelebbi határidő: ${datum(h.kovetkezo_hatarido)}` : null, rossz: h.lejart_ft > 0 });
           if (h.lejart_ft) r.push({ c: "Lejárt", e: ft(h.lejart_ft), rossz: true });
         }
-        if (h) {
+        if (h && fk.some((f) => f.targyho !== undefined)) {
+          // 1.18.0 (Rezsikövető 2.10.3+): fiókonként a tárgyhónap számlája – megérkezett: normál; még nem érkezett, de
+          // e hónapban esedékes: narancs dőlt; több hónapos ütemnél, ha nem ebben a hónapban esedékes: nincs összeg
+          r.push({ fej: `Fiókonként · ${this._honapNev(fk.find((f) => f.targyho)?.targyho?.ho)} számla` });
+          fk.forEach((f) => r.push(this._targyhoSor(f)));
+          r.push({ c: "", al: "normál: megérkezett számla · narancs dőlt: e hónapban esedékes, még nem érkezett · zöld pipa: fizetve", e: "", halvany: true });
+        } else if (h) {
           r.push({ fej: "Fiókonként · eddig / várható" });
           // 1.3.3: fix díjas fiók (szemétszállítás, távközlés, közös költség): nincs napra arányosított rész, a teljes díj
           const fix = (f) => this._fix(f);
@@ -1251,7 +1285,7 @@ button.ikon{cursor:pointer;padding:0;font:inherit;transition:transform .1s,box-s
 .p-sor.kat{cursor:pointer;border-radius:8px}.p-sor.kat:hover{background:rgba(46,230,230,.08)}
 .p-c{color:#d7f3ff;min-width:0}.p-al{font-size:12px;color:#9fb8d0;margin-top:2px}
 .p-e{font-weight:800;white-space:nowrap;text-align:right;display:flex;align-items:center;gap:2px}.p-e ha-icon{--mdc-icon-size:18px;color:#2ee6e6}
-.p-e.jo{color:#8cff6b}.p-e.rossz{color:#ff8a65}
+.p-e.jo{color:#8cff6b}.p-e.rossz{color:#ff8a65}.p-e.varhato{color:#ffb74d;font-style:italic;font-weight:700}.p-e ha-icon.pipa{color:#8cff6b;margin-right:4px}
 .p-lab{padding:7px 14px 10px;font-size:11.5px;color:#9fb8d0;border-top:1px solid rgba(207,233,255,.1)}
 .p-graf{margin:10px 0 4px;padding:8px 6px 4px;border-radius:12px;background:rgba(8,22,44,.6);border:1px solid rgba(46,230,230,.25)}
 .p-graf.ures{font-size:12.5px;color:#9fb8d0;text-align:center;padding:14px}

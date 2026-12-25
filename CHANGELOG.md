@@ -1,5 +1,14 @@
 # Változásnapló
 
+## 1.5.5 – 2026-12-25
+
+- **Ház és rezsi kártya (1.18.0) – tárgyhavi számla fiókonként:** a *Számla előrejelzése és ellenőrzése* felugró fiókonkénti listája a Rezsikövető 2.10.3-tól a tárgyhónap számláját mutatja.
+  - Ha a számla megérkezett, az összege normál betűvel látszik, alatta a kelte és a határidő. A fizetett számla mellett zöld pipa van, a lejárt piros.
+  - Ha még nem érkezett meg, de ebben a hónapban esedékes, a várható összeg narancssárga, dőlt betűvel látszik.
+  - Ha a fiók több hónapot számláz egyszerre, összeg csak abban a hónapban szerepel, amikor a számla esedékes. A többi hónapban csak a következő számla napja.
+  - Régebbi Rezsikövetővel a lista a régi (eddig / várható) formában marad.
+- Új teszt a négy esetre (Node.js-sel fut, nélküle kimarad).
+
 ## 1.5.4 – 2026-12-25
 
 - **Ház és rezsi kártya (1.17.0) – eszköz törlése a tervezőből:** eddig a tervezőben egy ütemezett eszközt fel lehetett venni és módosítani, törölni viszont csak a Beállítások oldalán lehetett. Mostantól adminnak eszközönként a *Módosítás* mellett *Törlés* gomb is van. Megerősítés után a Home Assistant saját alfiók-törlése fut (ugyanaz, mint a *Beállítások → Eszközök és szolgáltatások → Energia-ütemező → ⋮ → Törlés*): megszűnik az eszköz ütemezése, kapcsolói és szenzorai. Magát a gépet nem kapcsolja ki.
