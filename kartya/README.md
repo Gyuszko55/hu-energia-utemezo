@@ -100,6 +100,7 @@ A régi típusnév (`custom:energia-kozpont-kartya`) is működik.
 
 ## Változások
 
+- **1.18.3** (2026-12-25, Energia-ütemező 1.5.8) – a Minden szerződéstípus felugróban is fiókonként a tárgyhavi számla a Számla felugró logikájával (az időszak eddig / várható helyett).
 - **1.18.2** (2026-12-25, Energia-ütemező 1.5.7) – a Számla csempén is a tárgyhónap összes számlája („Decemberben …”, alatta számlázott + még nem érkezett).
 - **1.18.1** (2026-12-25, Energia-ütemező 1.5.6) – a Számla felugró tetején a „Várható” és az „Eddig” helyett a tárgyhónap összes számlája: számlázott (fizetett része külön) + számolt, még nem érkezett.
 - **1.18.0** (2026-12-25, Energia-ütemező 1.5.5) – a Számla felugró fiókonként a tárgyhavi számlát mutatja: megérkezett számla normál betűvel (fizetve: zöld pipa), még nem érkezett, de e hónapban esedékes narancs dőlt betűvel, több hónapos ütemnél összeg csak az esedékesség hónapjában (Rezsikövető 2.10.3-tól).

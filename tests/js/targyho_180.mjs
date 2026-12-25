@@ -54,4 +54,12 @@ const kk = new Kartya(); kk._c = {}; kk._hass = { states: {}, user: {} }; kk._ha
 const cs = kk._penz().find((x) => x.cim.startsWith("Számla"));
 assert.match(cs.sor[0], /^Decemberben 33[\s ]?500 Ft$/); assert.match(cs.sor[1], /^számlázott 28[\s ]?000 Ft \+ még nem érkezett ~5[\s ]?500 Ft$/);
 assert.equal(kk._honapBan("2027-01"), "januárban");
+// 1.18.3: a Minden szerződéstípus felugróban is a tárgyhavi számla, a Számla felugró logikájával
+const sz2 = kk._reszlet("szerzodes", {});
+assert.ok(!sz2.some((x) => x.c === "Ebben az időszakban"), "a régi sor eltűnik");
+const vz = sz2.filter((x) => x.c === "Decemberi számla");
+assert.equal(vz.length, 5);
+assert.equal(vz[0].pipa, true); assert.equal(vz[2].varhato, true); assert.equal(vz[3].e, "");
+const regiSz = (() => { const k = new Kartya(); k._c = {}; k._hass = { states: {}, user: {} }; k._haz = haz([fiok({ nev: "Gáz", kozmu: "gaz" })]); k._utem = null; return k._reszlet("szerzodes", {}); })();
+assert.ok(regiSz.some((x) => x.c === "Ebben az időszakban"));
 console.log("OK");
