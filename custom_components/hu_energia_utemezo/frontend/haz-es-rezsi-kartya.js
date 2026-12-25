@@ -24,7 +24,7 @@
  * kep: /hu_energia_utemezo/haz.jpg       # fotó a házrajz helyett (nem kötelező)
  * teljes: true                          # önálló dashboard (panel nézet): teljes magasság, középre igazítva
  */
-const VERZIO = "1.18.2";
+const VERZIO = "1.18.3";
 /* 1.14.0: hosszú távú megtakarítás és tanulás (Energia-ütemező 1.4.0+) */
 /* 1.13.0: kísérleti egzakt összevetés sora (Energia-ütemező 1.3.0+) */
 /* 1.12.0: előrejelzés pontossága (Energia-ütemező 1.2.0+) */
@@ -1148,7 +1148,9 @@ class EnergiaKozpontKartya extends HTMLElement {
           if (f.aktualis_ar) r.push({ c: "Aktuális ár", e: `${szam(f.aktualis_ar, 2)} Ft/${f.egyseg}` });
           if (f.piaci_ar) r.push({ c: "Keret fölötti ár", e: `${szam(f.piaci_ar, 2)} Ft/${f.egyseg}` });
           if (f.hatralevo_keret) r.push({ c: "Hátralévő keret", e: `${szam(f.hatralevo_keret, 0)} ${f.keret_egyseg || ""}`, al: f.hatralevo_keret_mert ? `≈ ${szam(f.hatralevo_keret_mert, 0)} ${f.mert_egyseg}` : null });
-          r.push({ c: "Ebben az időszakban", e: `${ft(f.eddig_ft)} / várható ${ft(f.varhato_ft)}` });
+          // 1.18.3: a tárgyhavi számla (Rezsikövető 2.10.3+) a Számla felugró logikájával, az időszak eddig / várható helyett
+          if (f.targyho !== undefined) { const ho = this._honapNev(f.targyho?.ho); r.push({ ...this._targyhoSor(f), c: `${ho[0].toUpperCase()}${ho.slice(1)} számla` }); }
+          else r.push({ c: "Ebben az időszakban", e: `${ft(f.eddig_ft)} / várható ${ft(f.varhato_ft)}` });
         });
         break;
       }
