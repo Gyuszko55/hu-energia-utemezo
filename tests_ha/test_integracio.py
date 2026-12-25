@@ -18,6 +18,11 @@ ESZKOZ = {"tipus": "fogyaszto", "teljesitmeny_kw": 2.0, "igeny_kwh": 1.0, "hatar
           "kapcsolo": "input_boolean.mosogep"}
 
 
+def _eszkoz() -> dict:
+    """A határidő a futás idejétől 12 órára (a fix 07:00 közvetlenül előtte – pl. 06:55-kor – nem fért bele: üres terv)."""
+    return {**ESZKOZ, "hatarido": (dt_util.now() + timedelta(hours=12)).strftime("%H:00:00")}
+
+
 def _arak(hass: HomeAssistant) -> None:
     t0 = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
     pontok = [{"t": (t0 + timedelta(minutes=15 * i)).isoformat(), "ar": 30.0 + (i % 8) * 5} for i in range(96)]
@@ -31,7 +36,7 @@ def _entry(minor: int = 2, **opt) -> MockConfigEntry:
                            data={"argorbe": "sensor.villany_argorbe", "haz_teljesitmeny": "sensor.haz", "fazis": "1",
                                  "amper": 32, "alap_kw": 0.5},
                            options=opt, subentries_data=[ConfigSubentryData(
-                               data=ESZKOZ, subentry_type="eszkoz", title="Mosógép", unique_id=None)])
+                               data=_eszkoz(), subentry_type="eszkoz", title="Mosógép", unique_id=None)])
 
 
 async def _beallit(hass: HomeAssistant, entry: MockConfigEntry) -> None:
