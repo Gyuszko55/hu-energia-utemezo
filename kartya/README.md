@@ -33,6 +33,7 @@ A *Legolcsóbb fogyasztási időpontok* csempére (és ha van autótöltő, az *
 - **24 órás idővonal**: felül a negyedórás ár (zöld olcsó, narancs drága), alatta eszközönként a tervezett futás és a határidő (piros vonal), alul az összes tervezett teljesítmény a kismegszakító-korláttal; fehér vonal: most.
 - **Az ütemező**: árnyéküzem vagy vezérel, korlát, szabad teljesítmény, napelem-többlet, árforrás.
 - **Eszközönként** az **Azonnal** és a **Vezérlés** kapcsoló gombként (koppintásra vált), és a terv: állapot, miért, idő, költség, átlagár, igény, töltöttség, bojlernél a víz hőfoka, határidő.
+- **Eszköz hozzáadása, módosítása és törlése** (csak adminnak): az Energia-ütemező saját űrlapjával; a törlés megerősítést kér, és ugyanaz, mint a *Beállítások → Eszközök és szolgáltatások → Energia-ütemező → ⋮ → Törlés*.
 
 <img src="kepek/tervezo.png" width="300" alt="Tervező: ár, eszközönkénti terv, korlát, kapcsolók">
 
@@ -99,6 +100,7 @@ A régi típusnév (`custom:energia-kozpont-kartya`) is működik.
 
 ## Változások
 
+- **1.17.0** (2026-12-25, Energia-ütemező 1.5.4) – eszköz törlése a tervezőből (megerősítéssel).
 - **1.8.0** (2026-12-18, Energia-ütemező 0.4.0) – az integrációval települ; eszköz felvétele és módosítása a tervezőből, saját beviteli mezőkkel.
 - **1.6.0** (2026-12-18) – tervező az Energia-ütemezőhöz: idővonal árral, eszközönkénti tervvel és korláttal, Azonnal és Vezérlés gomb.
 - **1.5.0** (2026-12-18) – vizuális szerkesztő; új típusnév `haz-es-rezsi-kartya` (a régi is marad); a csempék és fülek új nevei.

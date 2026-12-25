@@ -24,7 +24,7 @@
  * kep: /hu_energia_utemezo/haz.jpg       # fotó a házrajz helyett (nem kötelező)
  * teljes: true                          # önálló dashboard (panel nézet): teljes magasság, középre igazítva
  */
-const VERZIO = "1.16.1";
+const VERZIO = "1.17.0";
 /* 1.14.0: hosszú távú megtakarítás és tanulás (Energia-ütemező 1.4.0+) */
 /* 1.13.0: kísérleti egzakt összevetés sora (Energia-ütemező 1.3.0+) */
 /* 1.12.0: előrejelzés pontossága (Energia-ütemező 1.2.0+) */
@@ -362,6 +362,19 @@ class EnergiaKozpontKartya extends HTMLElement {
     try { this._urlapLepes(await this._hass.callApi("POST", `config/config_entries/subentries/flow/${u.flow}`, adat), u.mod); }
     catch (e) { u.kuld = false; u.hiba = e?.body?.message || e?.message || String(e); this._rajzol(); }
   }
+  /* 1.17.0: eszköz törlése – a HA saját alfiók-törlése (ugyanaz, mint a Beállítások → Energia-ütemező → ⋮ → Törlés) */
+  _torlesIndit(id, nev) { this._urlap = { torles: { id, nev } }; this._rajzol(); }
+  async _torlesKuld() {
+    const u = this._urlap; if (!u?.torles || u.kuld) return;
+    u.kuld = true; u.hiba = null; this._rajzol();
+    try {
+      await this._hass.callWS({ type: "config_entries/subentries/delete", entry_id: this._utemEntry, subentry_id: u.torles.id });
+      if (this._alok) delete this._alok[u.torles.nev];
+      this._urlap = { kesz: `${u.torles.nev} törölve.`, ok: true };
+      setTimeout(() => this._betolt(), 2500);
+    } catch (e) { u.kuld = false; u.hiba = `Nem sikerült törölni: ${e?.message || e?.body?.message || String(e)}`; }
+    this._rajzol();
+  }
   _urlapMegse(csend) {
     const u = this._urlap; if (!u) return;
     if (u.flow) this._hass.callApi("DELETE", `config/config_entries/subentries/flow/${u.flow}`).catch(() => {});
@@ -371,6 +384,10 @@ class EnergiaKozpontKartya extends HTMLElement {
   _urlapHtml() {
     const u = this._urlap;
     if (u.tolt) return `<div class="p-sor"><div class="p-c">Űrlap betöltése…</div></div>`;
+    if (u.torles) return `<div class="p-sor"><div class="p-c">Biztosan törlöd: ${esc(u.torles.nev)}?<div class="p-al">Az ütemezése, a kapcsolói (Azonnal, Vezérlés) és a szenzorai megszűnnek. Magát a gépet nem kapcsolja ki és nem módosítja.</div></div></div>
+      ${u.hiba ? `<div class="p-nincs">${esc(u.hiba)}</div>` : ""}
+      <div class="p-gombok"><button class="kapcs" data-urlap-vissza><ha-icon icon="mdi:arrow-left"></ha-icon><span><b>Mégse</b></span></button>
+        <button class="kapcs be" data-torles-ok ${u.kuld ? "disabled" : ""}><ha-icon icon="mdi:delete-outline"></ha-icon><span><b>${u.kuld ? "Törlés…" : "Törlés"}</b></span></button></div>`;
     if (u.hiba && !u.flow) return `<div class="p-sor"><div class="p-c">Nem sikerült megnyitni az űrlapot<div class="p-al">${esc(u.hiba)}</div></div></div>
       <div class="p-gombok"><button class="kapcs" data-urlap-vissza><ha-icon icon="mdi:arrow-left"></ha-icon><span><b>Vissza a tervhez</b></span></button></div>`;
     if (u.kesz) return `<div class="p-sor"><div class="p-c">${esc(u.kesz)}${u.ok ? '<div class="p-al">A terv pár másodperc múlva frissül.</div>' : ""}</div></div>
@@ -386,6 +403,7 @@ class EnergiaKozpontKartya extends HTMLElement {
   }
   _urlapCim() {
     const u = this._urlap; if (!u) return null;
+    if (u.torles) return "Eszköz törlése";
     if (!u.lepes) return u.mod ? "Eszköz módosítása" : "Új ütemezett eszköz";
     let c = this._f(`config_subentries.eszkoz.step.${u.lepes}.title`, u.mod ? "Eszköz módosítása" : "Új ütemezett eszköz");
     Object.entries(u.hely || {}).forEach(([k, v]) => { c = c.split(`{${k}}`).join(v); });
@@ -793,7 +811,8 @@ class EnergiaKozpontKartya extends HTMLElement {
   _ablak(k) {
     const t = this._csempek?.[k]; if (!t) return "";
     const sorok = this._reszlet(k, t);
-    const html = sorok.map((r) => r.szim ? this._szimHtml() : r.gombok ? `<div class="p-gombok">${r.gombok.map((g) => g.urlap ? `<button class="kapcs" data-urlap="${esc(g.urlap)}">
+    const html = sorok.map((r) => r.szim ? this._szimHtml() : r.gombok ? `<div class="p-gombok">${r.gombok.map((g) => g.torol ? `<button class="kapcs" data-torol-al="${esc(g.torol)}" data-torol-nev="${esc(g.torolNev)}">
+        <ha-icon icon="${g.ikon}"></ha-icon><span><b>${esc(g.nev)}</b><small>${esc(g.sugo)}</small></span></button>` : g.urlap ? `<button class="kapcs" data-urlap="${esc(g.urlap)}">
         <ha-icon icon="${g.ikon}"></ha-icon><span><b>${esc(g.nev)}</b><small>${esc(g.sugo)}</small></span></button>` : `<button class="kapcs ${g.on ? "be" : ""}" data-kapcsol="${esc(g.eid)}" aria-pressed="${g.on}">
         <ha-icon icon="${g.ikon}"></ha-icon><span><b>${esc(g.nev)}: ${g.on ? "be" : "ki"}</b><small>${esc(g.sugo)}</small></span></button>`).join("")}</div>`
       : r.graf !== undefined ? (r.graf ? `<div class="p-graf">${r.graf}${r.jel ? `<div class="p-jel">${r.jel}</div>` : ""}</div>` : `<div class="p-graf ures">${r.ures || "Grafikon betöltése…"}</div>`)
@@ -804,7 +823,7 @@ class EnergiaKozpontKartya extends HTMLElement {
           <div class="p-e ${r.jo ? "jo" : ""} ${r.rossz ? "rossz" : ""}">${esc(r.e ?? "")}${r.ent ? '<ha-icon icon="mdi:chevron-right"></ha-icon>' : ""}</div></div>`).join("");
     return `<div class="hatter" data-bezar></div>
       <div class="p-ablak ${this._c.teljes ? "nagy-p" : ""}" role="dialog" aria-label="${esc(t.cim)}">
-        <div class="p-fej"><div class="ikon kicsi"><ha-icon icon="${this._urlap && this._tervezoKell(k, true) ? (this._urlap.mod ? "mdi:pencil-outline" : "mdi:plus-circle-outline") : this._tervezoKell(k) ? "mdi:chart-timeline" : t.ikon}"></ha-icon></div><span>${this._urlap && this._tervezoKell(k, true) ? esc(this._urlapCim()) : this._tervezoKell(k) ? "Tervező · Energia-ütemező" : esc(t.cim)}</span>
+        <div class="p-fej"><div class="ikon kicsi"><ha-icon icon="${this._urlap && this._tervezoKell(k, true) ? (this._urlap.torles ? "mdi:delete-outline" : this._urlap.mod ? "mdi:pencil-outline" : "mdi:plus-circle-outline") : this._tervezoKell(k) ? "mdi:chart-timeline" : t.ikon}"></ha-icon></div><span>${this._urlap && this._tervezoKell(k, true) ? esc(this._urlapCim()) : this._tervezoKell(k) ? "Tervező · Energia-ütemező" : esc(t.cim)}</span>
           <button class="x" data-bezar aria-label="Bezárás"><ha-icon icon="mdi:close"></ha-icon></button></div>
         ${t.halvany && !(this._urlap && this._tervezoKell(k, true)) ? `<div class="p-nincs">${k === "napelem" && this._szimVan() ? "Nincs napelem – de kipróbálhatod, mi lenne, ha lenne." : "Ez a funkció nálatok most nem működik – lent látszik, mi kellene hozzá."}</div>` : ""}
         <div class="lista">${this._urlap && this._tervezoKell(k, true) ? this._urlapHtml() : html || '<div class="p-sor"><div class="p-c">Nincs adat</div></div>'}</div>
@@ -826,6 +845,7 @@ class EnergiaKozpontKartya extends HTMLElement {
         if (k.vezerles) g.push({ eid: k.vezerles, nev: "Vezérlés", ikon: "mdi:power-plug-outline", on: S[k.vezerles]?.state === "on", sugo: "valóban kapcsol" });
         const al = this._hass.user?.is_admin ? this._alok?.[n] : null;
         if (al) g.push({ urlap: al, nev: "Módosítás", ikon: "mdi:pencil-outline", sugo: "a beállításai" });
+        if (al) g.push({ torol: al, torolNev: n, nev: "Törlés", ikon: "mdi:delete-outline", sugo: "az ütemezésből" }); /* 1.17.0 */
         if (g.length) r.push({ gombok: g });
       }
       r.push({ c: "Állapot", e: e.kulso ? (e.kulso.szunet ? "megy, ütemezésen kívül (szünetel)" : "megy, ütemezésen kívül") : e.ok === "fut" ? "fut" : e.most ? "most menne" : e.kezdes ? "vár" : "–", jo: e.most || e.ok === "fut" || !!e.kulso });
@@ -1151,6 +1171,8 @@ class EnergiaKozpontKartya extends HTMLElement {
     });
     this.shadowRoot.querySelectorAll("[data-bezar]").forEach((el) => el.addEventListener("click", () => { this._urlapMegse(true); this._nyitott = null; this._rajzol(); }));
     this.shadowRoot.querySelectorAll("[data-urlap]").forEach((el) => el.addEventListener("click", (ev) => { ev.stopPropagation(); this._urlapIndit(el.dataset.urlap === "uj" ? null : el.dataset.urlap); }));
+    this.shadowRoot.querySelectorAll("[data-torol-al]").forEach((el) => el.addEventListener("click", (ev) => { ev.stopPropagation(); this._torlesIndit(el.dataset.torolAl, el.dataset.torolNev); }));
+    this.shadowRoot.querySelector("[data-torles-ok]")?.addEventListener("click", () => this._torlesKuld());
     this.shadowRoot.querySelector("[data-urlap-megse]")?.addEventListener("click", () => this._urlapMegse());
     this.shadowRoot.querySelector("[data-urlap-vissza]")?.addEventListener("click", () => { this._urlap = null; this._rajzol(); });
     this.shadowRoot.querySelector("[data-urlap-kuld]")?.addEventListener("click", () => this._urlapKuld());
