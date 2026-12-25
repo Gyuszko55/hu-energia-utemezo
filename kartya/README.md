@@ -100,6 +100,7 @@ A régi típusnév (`custom:energia-kozpont-kartya`) is működik.
 
 ## Változások
 
+- **1.18.0** (2026-12-25, Energia-ütemező 1.5.5) – a Számla felugró fiókonként a tárgyhavi számlát mutatja: megérkezett számla normál betűvel (fizetve: zöld pipa), még nem érkezett, de e hónapban esedékes narancs dőlt betűvel, több hónapos ütemnél összeg csak az esedékesség hónapjában (Rezsikövető 2.10.3-tól).
 - **1.17.0** (2026-12-25, Energia-ütemező 1.5.4) – eszköz törlése a tervezőből (megerősítéssel).
 - **1.8.0** (2026-12-18, Energia-ütemező 0.4.0) – az integrációval települ; eszköz felvétele és módosítása a tervezőből, saját beviteli mezőkkel.
 - **1.6.0** (2026-12-18) – tervező az Energia-ütemezőhöz: idővonal árral, eszközönkénti tervvel és korláttal, Azonnal és Vezérlés gomb.
