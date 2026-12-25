@@ -24,13 +24,12 @@
  * kep: /hu_energia_utemezo/haz.jpg       # fotó a házrajz helyett (nem kötelező)
  * teljes: true                          # önálló dashboard (panel nézet): teljes magasság, középre igazítva
  */
-const VERZIO = "1.16.0";
+const VERZIO = "1.16.1";
 /* 1.14.0: hosszú távú megtakarítás és tanulás (Energia-ütemező 1.4.0+) */
 /* 1.13.0: kísérleti egzakt összevetés sora (Energia-ütemező 1.3.0+) */
 /* 1.12.0: előrejelzés pontossága (Energia-ütemező 1.2.0+) */
 /* 1.11.0: energiamérleg sor (Energia-ütemező 1.1.0+): hálózat, napelem, energiatároló, ház */
 /* 1.10.0: megtakarítás a napi átlagárhoz képest (negatív: drágább volt) */
-const megt = (x) => x == null ? null : x >= 0.5 ? `${Math.round(x)} Ft megtakarítás` : x <= -0.5 ? `${Math.round(-x)} Ft-tal drágább az átlagnál` : null;
 const ALLAPOT = { rendben: "rendben", figyelmeztetes: "figyelmeztetés", hiba: "hiba" };
 const FRISSITES_MS = 5 * 60 * 1000;
 
@@ -746,7 +745,7 @@ class EnergiaKozpontKartya extends HTMLElement {
       sor: ["Nem D-tarifán vagy", d !== null && d !== 0 ? `D-vel ${d > 0 ? "+" : ""}${ft(d)}/év` : null] });
     const fogy = Object.entries(u?.eszkozok || {}).filter(([, e]) => e.tipus !== "auto");
     if (fogy.length) t.push({ ikon: "mdi:clock-fast", cim: "Legolcsóbb fogyasztási időpontok",
-      sor: fogy.map(([n, e]) => e.kulso ? kulsoSor(n, e) : `${n}: ${e.ok === "fut" ? "fut" : e.most ? "most" : e.kezdes ? ido(e.kezdes) : "–"}${e.koltseg_ft ? ", " + ft(e.koltseg_ft) : ""}${e.utolso_futas ? ` · utoljára ${nap(e.utolso_futas.tol)} ${ido(e.utolso_futas.tol)}` : ""}`)
+      sor: fogy.map(([n, e]) => e.kulso ? kulsoSor(n, e) : `${n}: ${e.ok === "fut" ? "fut" : e.most ? "most" : e.kezdes ? ido(e.kezdes) : "–"}${e.koltseg_ft ? ", " + ft(e.koltseg_ft) : ""}`)
         .concat(Object.values(u.vezerles || {}).some(Boolean) ? [] : ["Árnyéküzem: csak javasol, nem kapcsol"]) });
     else t.push({ ikon: "mdi:clock-fast", cim: "Legolcsóbb fogyasztási időpontok", halvany: true, sor: ["Nincs ütemezett fogyasztó", "Energia-ütemező: eszköz hozzáadása"] });
     const ta = this._st("tarifa_ajanlo");
@@ -845,26 +844,7 @@ class EnergiaKozpontKartya extends HTMLElement {
       if (e.soc != null) r.push({ c: "Töltöttség", e: `${szam(e.soc, 0)} %` });
       if (e.hatarido) r.push({ c: "Határidő", e: `${nap(e.hatarido)} ${ido(e.hatarido)}` });
       if (e.homerseklet != null) r.push({ c: "Víz most", e: `${szam(e.homerseklet, 1)} °C`, al: e.cel_c != null ? `cél ${szam(e.cel_c, 0)} °C${e.legionella_ciklus ? " (legionella)" : ""}` : null });
-      if (e.naplo?.length) { /* 1.9.1: futásnapló */
-        r.push({ fej: `${n} · korábbi futások` });
-        const IND = { utemezo: "az ütemező indította", kezi: "kézzel / saját időzítővel" };
-        e.naplo.slice(0, 10).forEach((f) => r.push({ c: `${nap(f.tol)} ${ido(f.tol)}–${ido(f.ig)}`, e: `${szam(f.kwh, 2)} kWh`,
-          al: [f.felbontas === "ora" ? "órára pontos" : `${f.perc} perc`, f.max_kw ? `max ${szam(f.max_kw, 1)} kW` : null,
-            f.ft != null ? ft(f.ft) : null, megt(f.megtakaritas_ft), f.terv_ft != null ? `tervezett ${ft(f.terv_ft)}` : null,
-            IND[f.inditotta] || null].filter(Boolean).join(" · ") }));
-        if (e.naponta?.length) { /* 1.10.0: napi összesítés */
-          r.push({ fej: `${n} · naponta` });
-          e.naponta.slice(-7).reverse().forEach((h) => r.push({ c: h.nap.slice(5).replace("-", ". ") + ".", e: `${h.db} futás`,
-            al: [`${szam(h.kwh, 1)} kWh`, h.ft != null ? ft(h.ft) : null, megt(h.megtakaritas_ft)].filter(Boolean).join(" · ") }));
-        }
-        if (e.havonta?.length) {
-          r.push({ fej: `${n} · havonta` });
-          e.havonta.slice(-6).reverse().forEach((h) => r.push({ c: h.honap.replace("-", ". ") + ".", e: `${h.db} futás`,
-            al: [`${szam(h.kwh, 1)} kWh`, h.ft != null ? ft(h.ft) : null, megt(h.megtakaritas_ft),
-              h.terv_ft != null ? `tervezett ${ft(h.terv_ft)} / tényleges ${ft(h.teny_ft)}` : null].filter(Boolean).join(" · "),
-            jo: (h.megtakaritas_ft || 0) > 0 }));
-        }
-      }
+      /* 1.16.1: a korábbi futások, a napi és a havi összesítés nem látszik a kártyán (az adat a szolgáltatásban megvan) */
       if (!gomb && u?.vezerles && n in u.vezerles) r.push({ c: "Vezérlés", e: u.vezerles[n] ? "be – kapcsol" : "ki – csak javasol", jo: u.vezerles[n] });
     });
     switch (k) {
