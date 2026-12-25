@@ -24,7 +24,7 @@
  * kep: /hu_energia_utemezo/haz.jpg       # fotó a házrajz helyett (nem kötelező)
  * teljes: true                          # önálló dashboard (panel nézet): teljes magasság, középre igazítva
  */
-const VERZIO = "1.18.0";
+const VERZIO = "1.18.1";
 /* 1.14.0: hosszú távú megtakarítás és tanulás (Energia-ütemező 1.4.0+) */
 /* 1.13.0: kísérleti egzakt összevetés sora (Energia-ütemező 1.3.0+) */
 /* 1.12.0: előrejelzés pontossága (Energia-ütemező 1.2.0+) */
@@ -374,6 +374,17 @@ class EnergiaKozpontKartya extends HTMLElement {
       setTimeout(() => this._betolt(), 2500);
     } catch (e) { u.kuld = false; u.hiba = `Nem sikerült törölni: ${e?.message || e?.body?.message || String(e)}`; }
     this._rajzol();
+  }
+  /* 1.18.1: a tárgyhónap összes számlája – számlázott (a nincs fizetendő, pl. jóváíró számla 0) + számolt, még nem érkezett */
+  _targyhoOssz(lista, mi = null) {
+    const vannak = lista.filter((f) => f.targyho !== undefined);
+    if (!vannak.length) return null;
+    let szamlazott = 0, fizetve = 0, varhato = 0;
+    vannak.forEach((f) => { (f.targyho?.szamlak || []).forEach((x) => { const o = x.nincs_fizetendo ? 0 : Math.max(0, x.osszeg_ft || 0);
+      szamlazott += o; if (x.fizetve) fizetve += o; }); varhato += f.targyho?.varhato_ft || 0; });
+    const ho = this._honapNev(vannak.find((f) => f.targyho)?.targyho?.ho);
+    return { c: `${ho[0].toUpperCase()}${ho.slice(1)} számlák${mi && mi !== "együtt" ? "" : " összesen"}`, e: ft(szamlazott + varhato), ossz: szamlazott + varhato,
+      al: [`számlázott ${ft(szamlazott)}${fizetve ? ` (ebből fizetve ${ft(fizetve)})` : ""}`, varhato ? `számolt, még nem érkezett ~${ft(varhato)}` : null].filter(Boolean).join(" + ") };
   }
   /* 1.18.0: a tárgyhónap neve melléknévként („decemberi”) */
   _honapNev(ho) {
@@ -1071,21 +1082,28 @@ class EnergiaKozpontKartya extends HTMLElement {
           // 1.9.2: rezsi és hitel/lízing külön, alul együtt
           const { rezsi: rz, hitel: hi } = hb;
           r.push({ fej: `${h.nev} · rezsi` });
-          r.push({ c: "Várható ebben az időszakban", e: ft(rz.varhato_ft) });
-          r.push({ c: "Eddig", e: ft(this._eddig(h)), al: "a fix díjas fiókok (havi-, negyedéves díj) nélkül" });
+          const thR = this._targyhoOssz(fk.filter((f) => !hi.fiokok.includes(f)), "rezsi");
+          if (thR) r.push(thR); else {
+            r.push({ c: "Várható ebben az időszakban", e: ft(rz.varhato_ft) });
+            r.push({ c: "Eddig", e: ft(this._eddig(h)), al: "a fix díjas fiókok (havi-, negyedéves díj) nélkül" }); }
           r.push({ c: "Fizetendő", e: ft(rz.fizetendo_ft), al: rz.hatarido ? `legközelebbi határidő: ${datum(rz.hatarido)}` : null, rossz: rz.lejart_ft > 0 });
           if (rz.lejart_ft) r.push({ c: "Lejárt", e: ft(rz.lejart_ft), rossz: true });
           r.push({ fej: hi.nev });
-          r.push({ c: hi.havi_cimke, e: ft(hi.havi_ft) });
+          const thH = this._targyhoOssz(hi.fiokok, hi.resz_cimke);
+          r.push(thH || { c: hi.havi_cimke, e: ft(hi.havi_ft) });
           r.push({ c: "Fizetendő", e: ft(hi.fizetendo_ft), al: hi.hatarido ? `esedékes: ${datum(hi.hatarido)}` : null, rossz: hi.lejart_ft > 0 });
           if (hi.lejart_ft) r.push({ c: "Lejárt", e: ft(hi.lejart_ft), rossz: true });
           r.push({ fej: "Együtt" });
-          r.push({ c: "Várható ebben az időszakban", e: ft(rz.varhato_ft + hi.varhato_ft), al: `rezsi ${ft(rz.varhato_ft)} + ${hi.resz_cimke} ${ft(hi.varhato_ft)}` });
+          const thE = thR && thH ? this._targyhoOssz(fk, "együtt") : null;
+          r.push(thE ? { ...thE, al: `rezsi ${ft(thR.ossz)} + ${hi.resz_cimke} ${ft(thH.ossz)} · ${thE.al}` }
+            : { c: "Várható ebben az időszakban", e: ft(rz.varhato_ft + hi.varhato_ft), al: `rezsi ${ft(rz.varhato_ft)} + ${hi.resz_cimke} ${ft(hi.varhato_ft)}` });
           r.push({ c: "Fizetendő", e: ft(h.fizetendo_ft), al: h.kovetkezo_hatarido ? `legközelebbi határidő: ${datum(h.kovetkezo_hatarido)}` : null, rossz: h.lejart_ft > 0 });
         } else if (h) {
           r.push({ fej: h.nev });
-          r.push({ c: "Várható ebben az időszakban", e: ft(h.varhato_ft) });
-          r.push({ c: "Eddig", e: ft(this._eddig(h)), al: "a fix díjas fiókok (havi-, negyedéves díj) nélkül" });
+          const th = this._targyhoOssz(fk);
+          if (th) r.push(th); else {
+            r.push({ c: "Várható ebben az időszakban", e: ft(h.varhato_ft) });
+            r.push({ c: "Eddig", e: ft(this._eddig(h)), al: "a fix díjas fiókok (havi-, negyedéves díj) nélkül" }); }
           r.push({ c: "Fizetendő", e: ft(h.fizetendo_ft), al: h.kovetkezo_hatarido ? `legközelebbi határidő: ${datum(h.kovetkezo_hatarido)}` : null, rossz: h.lejart_ft > 0 });
           if (h.lejart_ft) r.push({ c: "Lejárt", e: ft(h.lejart_ft), rossz: true });
         }
