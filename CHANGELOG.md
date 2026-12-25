@@ -1,5 +1,16 @@
 # Változásnapló
 
+## 1.6.0 – 2026-12-26
+
+- **Ház és rezsi kártya (1.19.0) – előfizetések tételenként:** a Rezsikövető 2.11.1-től az előfizetéses (Előfizetések és
+  biztosítások) fiók tételei a fiók sora alatt behúzott alsorokként látszanak.
+  - *Számla előrejelzése és ellenőrzése* felugró: tételenként az e havi díj – fizetve (zöld pipa, kártyánál és csoportos
+    beszedésnél „automatikus”), fizetendő (narancs dőlt), lejárt (piros) –, vagy ha nem ebben a hónapban esedékes,
+    összeg nélkül a következő esedékesség. A fiók sorában „3 tétel díja”, „következő díj”.
+  - *Minden szerződéstípus és szolgáltató* felugró: a fiók havi díja (évente, tételszám), a tárgyhavi díj, és
+    tételenként a feltételek is: összeg és gyakoriság, fizetési mód, szolgáltató.
+  - Régebbi Rezsikövetővel (tételek nélkül) a kártya a korábbiak szerint működik.
+
 ## 1.5.8 – 2026-12-25
 
 - **Ház és rezsi kártya (1.18.3) – tárgyhavi számla a szerződéseknél is:** a *Minden szerződéstípus és szolgáltató* felugróban fiókonként az „Ebben az időszakban: eddig / várható” sor helyett a tárgyhavi számla látszik, ugyanazzal a logikával, mint a Számla felugróban (pl. „Decemberi számla”). A megérkezett számla normál betűvel látszik, a fizetett mellett zöld pipa van. A még nem érkezett, de esedékes számla narancssárga, dőlt betűvel jelenik meg. Több hónapos ütemnél összeg csak az esedékesség hónapjában szerepel. Régebbi Rezsikövetővel (2.10.3 előtt) a régi sor marad.
