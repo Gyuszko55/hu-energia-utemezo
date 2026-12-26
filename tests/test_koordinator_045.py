@@ -104,7 +104,9 @@ def test_fazisonkenti_korlat_bekotve():
 
 def test_vetel_bekotve():
     fo = {"tobblet": "sensor.tobblet", "vetel": "sensor.vetel"}
-    es = {"tipus": "auto", "teljesitmeny_kw": 3.0, "igeny_kwh": 6.0, "hatarido": "20:00:00", "darabolhato": True}
+    # 1.7.0: a régi viselkedés kímélő töltés nélkül (azzal 6 A-en maradna – lásd test_kimelo_170)
+    es = {"tipus": "auto", "teljesitmeny_kw": 3.0, "igeny_kwh": 6.0, "hatarido": "20:00:00", "darabolhato": True,
+          "kimelo_toltes": False}
     ar = arak()
     ar.attributes["pontok"][0]["ar"] = 60.0
     allapot = {"sensor.ar": ar, "sensor.tobblet": St(0, unit_of_measurement="kW", betap_ar=10.0),

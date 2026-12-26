@@ -153,7 +153,8 @@
             "tolt_hatasfok": "Töltés hatásfoka",
             "kisut_hatasfok": "Merítés hatásfoka",
             "rugalmassag": "Rugalmasság",
-            "inditas_ft": "Indításonkénti költség"
+            "inditas_ft": "Indításonkénti költség",
+            "kimelo_toltes": "Kímélő töltés (autó)"
           },
           "data_description": {
             "teljesitmeny_kw": "Amennyit menet közben a hálózatból vesz.",
@@ -176,7 +177,8 @@
             "tolt_hatasfok": "Nem kötelező: a töltés és a merítés hatásfoka külön (megadva mindkettőt, a körhatásfok helyett a szorzatuk számít).",
             "kisut_hatasfok": "Nem kötelező: a tárolt energia ennyi százaléka jut a házba.",
             "rugalmassag": "Mennyire tolható későbbre: nagy = csak az ár számít; közepes / kicsi = inkább előbb fut, ha a különbség kicsi (óránként 1 / 4 Ft/kWh-nyi előnyt ad a korábbinak).",
-            "inditas_ft": "Ennyi Ft-nak számít minden új indítás – így kevesebbszer kapcsol ki-be, ha a különbség kicsi (0 = csak az ár számít)."
+            "inditas_ft": "Ennyi Ft-nak számít minden új indítás – így kevesebbszer kapcsol ki-be, ha a különbség kicsi (0 = csak az ár számít).",
+            "kimelo_toltes": "Rövid (legfeljebb 1 órás) szünetre nem kapcsolja ki a töltőt, hanem a legkisebb árammal (6 A) tölt tovább – kíméli az autó fedélzeti töltőjét és a töltő reléjét. Kapcsolni csak a töltés elején, végén, hosszabb szünetnél vagy a korlát miatt kapcsol. Az áram sosem megy 6 A alá."
           }
         }
       },

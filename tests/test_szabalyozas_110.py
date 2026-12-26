@@ -132,7 +132,7 @@ def test_min_kw_szabalyozobol():
     allapot = {"sensor.ar": arak(), "number.p": St("3000", min=500, max=3000, step=100, unit_of_measurement="W")}
     k = koord({}, {"x": ES}, allapot)
     assert k._min_kw({"szabalyozo_entitas": "number.p", "teljesitmeny_kw": 3}, "bojler") == 0.5
-    assert k._min_kw({"min_kw": 2.0}, "auto") == 2.0 and k._min_kw({}, "auto") == 1.4 and k._min_kw({}, "fogyaszto") is None
+    assert k._min_kw({"min_kw": 2.0}, "auto") == 2.0 and k._min_kw({}, "auto") == 1.38 and k._min_kw({}, "fogyaszto") is None
 
 
 def test_korhatasfok_kulon_adatokbol():

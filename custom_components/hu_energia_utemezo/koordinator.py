@@ -25,7 +25,7 @@ from .const import (
     CONF_PV_ELORE, CONF_PV_SZORZO, CONF_PROFIL, CONF_KOPAS, CONF_KORHATASFOK, PROFIL_NAP,
     CONF_SZABALYOZO, CONF_MIN_KW, CONF_KISUTO_KW, CONF_TOLT_HATASFOK, CONF_KISUT_HATASFOK,
     CONF_PV_TELJ, CONF_AKKU_TELJ, CONF_AKKU_TOLT_POZ, CONF_EGZAKT, EGZAKT_PERC, EGZAKT_MP, CONF_RUGALMASSAG, RUGALMASSAG,
-    CONF_INDITAS_FT, INDITAS_FT, CONF_TANULAS, TANULAS_NAP, TANULAS_MIN_NAP, PV_KORR, PROFIL_KORR,
+    CONF_INDITAS_FT, INDITAS_FT, CONF_KIMELO, AUTO_MIN_A, KIMELO_SZUNET_PERC, KIMELO_MINIDO_PERC, CONF_TANULAS, TANULAS_NAP, TANULAS_MIN_NAP, PV_KORR, PROFIL_KORR,
 )
 from .motor.terv import (
     NEGYED, Ar, Eszkoz, Terv, akku_mod, bojler_cel, bojler_igeny_kwh, futo_foglalas, igeny_kwh, indoklas, kovetkezo_hatarido,
@@ -49,7 +49,6 @@ from .motor import napelem as PV
 
 _LOGGER = logging.getLogger(__name__)
 FESZULTSEG = 230
-MIN_TOLTO_KW = 1.4  # autótöltő: 6 A × 230 V (IEC 61851) – ennél kisebb árammal nem tölt
 
 
 def utc(t: datetime) -> datetime:
@@ -383,8 +382,13 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if igeny is None or a.fut_ig is not None:
                 continue
             # minimális be-/kikapcsolási idő: csak ha valóban kapcsol (Vezérlés be)
-            kell, tilos = minido(a, most, azonnal=self.azonnal.get(sid, False) or bool(bojler.get("komfort"))) if self.vezerles.get(sid) else (False, False)
+            # 1.7.0: kímélő autótöltésnél a minimális be- és kikapcsolt idő 15 perc (ritkább kapcsolás, pl. ingadozó korlátnál)
+            kimelo = tipus == "auto" and d.get(CONF_KIMELO, True)
+            perc = timedelta(minutes=KIMELO_MINIDO_PERC if kimelo else 5)
+            kell, tilos = minido(a, most, azonnal=self.azonnal.get(sid, False) or bool(bojler.get("komfort")),
+                                 min_be=perc, min_ki=perc) if self.vezerles.get(sid) else (False, False)
             info[sid]["minido"] = "be" if kell else "ki" if tilos else None
+            info[sid]["minido_perc"] = int(perc.total_seconds() // 60)
             if (vak or tuske) and not a.sajat:
                 tilos, kell = True, False
                 info[sid]["vak" if vak else "tuske"] = True
@@ -395,6 +399,9 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                                fazis=ESZK_FAZIS.get(d.get(CONF_ESZK_FAZIS)), elsobbseg=int(d.get(CONF_FONTOSSAG) or 3),
                                rugalmassag=RUGALMASSAG.get(d.get(CONF_RUGALMASSAG) or "nagy", 0.0),
                                inditas_ft=E.szam(d.get(CONF_INDITAS_FT), INDITAS_FT.get(tipus, 0.0)),
+                               # 1.7.0: autónál (alapból) rövid szünetre nem kapcsol ki, 6 A-en tartja
+                               tart_szunet=timedelta(minutes=KIMELO_SZUNET_PERC)
+                               if tipus == "auto" and d.get(CONF_KIMELO, True) and a.sajat and self.vezerles.get(sid) else None,
                                # a mért többletből a saját, most menő eszköz fogyasztása már hiányzik: visszakapja
                                most_megy_kw=self._kw_most.get(sid, E.beall(d.get(CONF_KW), 0))
                                if a.sajat and self.vezerles.get(sid) else 0.0))
@@ -774,9 +781,9 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
                             "később újra próbálja (a következő sikeres bekapcsolásig nem jelzi újra)",
                             i["nev"], eid, int(TURELEM.total_seconds() // 60))
         if i.get("minido") == "be" and terv.most:
-            i["miert"] = i.get("miert", "") + f" Nemrég kapcsolt be: legalább {int(MIN_BE.total_seconds() // 60)} percig megy."
+            i["miert"] = i.get("miert", "") + f" Nemrég kapcsolt be: legalább {i.get('minido_perc', 5)} percig megy."
         elif i.get("minido") == "ki" and not terv.most:
-            i["miert"] = i.get("miert", "") + f" Nemrég kapcsolt ki: legalább {int(MIN_KI.total_seconds() // 60)} percig áll."
+            i["miert"] = i.get("miert", "") + f" Nemrég kapcsolt ki: legalább {i.get('minido_perc', 5)} percig áll."
         i["miert"] = i.get("miert", "") + {"turelem": " Bekapcsolta, a kapcsoló visszajelzésére vár.",
                        "sikertelen": " A bekapcsolás nem sikerült (a kapcsoló nem jelzett vissza) – később újra próbálja.",
                        "turelem_ki": " Kikapcsolta, a kapcsoló visszajelzésére vár.",
@@ -834,10 +841,12 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def _min_kw(self, d: dict[str, Any], tipus: str) -> float | None:
         """1.1.0: a szabályozott teljesítmény alsó határa. Autó: a beállított, vagy 1,4 kW (6 A). Más eszköz csak
         szabályozóval szabályozható: a beállított minimum, vagy a szabályozó legkisebb értéke kW-ban."""
+        if tipus == "auto":  # 1.7.0: legalább 6 A minden fázison (háromfázisú töltőnél 4,14 kW, nem 1,4)
+            also = round(AUTO_MIN_A * 230 * self._eszk_fazisszam(d) / 1000, 2)
+            m = E.szam(d.get(CONF_MIN_KW))
+            return max(m, also) if m is not None and m > 0 else also
         if (m := E.szam(d.get(CONF_MIN_KW))) is not None and m > 0:
             return m
-        if tipus == "auto":
-            return MIN_TOLTO_KW
         if not d.get(CONF_SZABALYOZO) or (st := self.hass.states.get(d[CONF_SZABALYOZO])) is None:
             return None
         return szabalyozo_min_kw(egyseg=st.attributes.get("unit_of_measurement") or "", fazis=self._eszk_fazisszam(d),
@@ -860,6 +869,8 @@ class UtemezoKoordinator(DataUpdateCoordinator[dict[str, Any]]):
         egys = (st.attributes.get("unit_of_measurement") or "").strip().lower()
         if d is None or egys in ("a", ""):  # töltőáram (A): a régi, egész amperes számítás
             fz = self._eszk_fazisszam(d) if d is not None else int(self.beall.get(CONF_FAZIS) or 1)
+            if d is not None and (d.get(CONF_TIPUS) == "auto" or eid == d.get(CONF_ARAM)):
+                lo = max(E.beall(lo, 0), AUTO_MIN_A)  # 1.7.0: autótöltőnél 6 A alá sosem (az entitás minimuma lehet 0)
             cel = aram_a(kw, fz, lo, hi)
             kuszob = 1.0
         else:

@@ -153,7 +153,8 @@
             "tolt_hatasfok": "Charge efficiency",
             "kisut_hatasfok": "Discharge efficiency",
             "rugalmassag": "Flexibility",
-            "inditas_ft": "Cost per start"
+            "inditas_ft": "Cost per start",
+            "kimelo_toltes": "Gentle charging (car)"
           },
           "data_description": {
             "teljesitmeny_kw": "Power drawn from the grid while running.",
@@ -176,7 +177,8 @@
             "tolt_hatasfok": "Optional: separate charge and discharge efficiency (with both set, their product replaces the round-trip efficiency).",
             "kisut_hatasfok": "Optional: this share of the stored energy reaches the house.",
             "rugalmassag": "How freely it can be postponed: high = only the price matters; medium / low = runs earlier when the difference is small (an earlier quarter gets a 1 / 4 Ft/kWh advantage per hour).",
-            "inditas_ft": "Each new start counts as this many Ft – fewer on/off cycles when the difference is small (0 = only the price matters)."
+            "inditas_ft": "Each new start counts as this many Ft – fewer on/off cycles when the difference is small (0 = only the price matters).",
+            "kimelo_toltes": "For short pauses (up to 1 hour) the charger is not switched off but kept at the minimum current (6 A), sparing the car's on-board charger and the relay. It only switches at the start and end, for longer pauses or because of the limit. The current never goes below 6 A."
           }
         }
       },

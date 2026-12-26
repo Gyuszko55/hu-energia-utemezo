@@ -45,6 +45,8 @@ class Eszkoz:
     fazis: int | None = None  # 0.4.5, fázisonkénti korlátnál: 1–3 = ezen a fázison; 0 = háromfázisú; None = nem tudni
     rugalmassag: float = 0.0  # 1.3.0: késleltetési büntetés Ft/kWh óránként (0 = teljesen rugalmas; nagyobb: inkább előbb)
     inditas_ft: float = 0.0  # 1.3.0: indításonkénti költség (Ft) – kevesebb ki-be kapcsolás a darabolható eszköznél
+    tart_szunet: timedelta | None = None  # 1.7.0, kímélő töltés: most megy (az övé), és a tervezett szünet ennél rövidebb
+    #   → nem kapcsol ki, a legkisebb teljesítményen (autó: 6 A) tartja, ha a korlát engedi
 
 
 @dataclass
@@ -273,9 +275,18 @@ def tervez(arak: list[Ar], most: datetime, eszkozok: list[Eszkoz], *, korlat_kw:
             if e.most_kell and e.darabolhato and t0 in jeloltek and t0 not in valasztott:
                 # minimális bekapcsolt idő: a mostani negyedóra is az övé (a korlátba belefér), a többi a megszokott sorrendben
                 valasztott = gyujt([t0] + sorted((t for t in jeloltek if t != t0), key=lambda t: (rang(t), t)))
+            # 1.7.0: kímélő töltés – a menő töltést rövid szünet miatt nem kapcsolja ki, a legkisebb teljesítményen
+            # tartja (a korlát előbbre való: ha a minimum sem fér bele, a jeloltek közt sincs a mostani negyed)
+            p_kulon: dict[datetime, float] = {}
+            tartva = False
+            if (e.tart_szunet is not None and modul and e.most_megy_kw > 0 and t0 in jeloltek and t0 not in valasztott
+                    and valasztott and valasztott[0] - t0 <= e.tart_szunet):
+                valasztott = [t0] + valasztott
+                p_kulon[t0] = also
+                tartva = True
             maradek = e.igeny_kwh
             for t in valasztott:
-                p = telj(t)
+                p = p_kulon.get(t, telj(t))
                 q = min(p * 0.25, maradek)
                 maradek -= q
                 terv.koltseg_ft += q * eff[t]
@@ -309,6 +320,8 @@ def tervez(arak: list[Ar], most: datetime, eszkozok: list[Eszkoz], *, korlat_kw:
                 continue
             if terv.most and terv.ok == "legolcsobb" and eff.get(t0, 0) < ar.get(t0, 0):
                 terv.ok = "tobblet"
+            if tartva and terv.ok != "nem_fer":
+                terv.ok = "kimelo"
             egyben = [t0 + NEGYED * i for i in range(n)]
             if all(t in eff for t in egyben):
                 terv.most_koltseg_ft = round(sum(min(e.kw * 0.25, max(e.igeny_kwh - i * e.kw * 0.25, 0)) * eff[t]
@@ -487,6 +500,9 @@ def indoklas(terv: Terv, nev: str, hatarido: datetime | None = None, tz: tzinfo 
         return f"{nev}: a határidőig{hat} nem fér bele, {terv.hiany_kwh:.1f} kWh hiányzik – minden szabad negyedórát használ."
     if terv.ok == "hatarido":
         return f"{nev}: a határidő{hat} miatt most kell mennie, {ft}."
+    if terv.ok == "kimelo":
+        tovabb = f" {ido(terv.negyedek[1])}-ig" if len(terv.negyedek) > 1 else ""
+        return f"{nev}: kímélő töltés – a legkisebb árammal megy tovább{tovabb}, nem kapcsol ki a rövid szünetre."
     megtak = ""
     if terv.most_koltseg_ft is not None and terv.most_koltseg_ft - terv.koltseg_ft >= 1:
         megtak = f", {terv.most_koltseg_ft - terv.koltseg_ft:.0f} Ft-tal olcsóbb, mint most indítva"
