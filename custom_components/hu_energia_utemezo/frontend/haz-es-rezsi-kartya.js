@@ -15,6 +15,7 @@
  * futes_koltseg: sensor.x_futes_koltsege_ma
  * futes_fogyasztas: sensor.x_futes_fogyasztasa
  * klima: climate.klima                   # második hőforrás (nem kötelező)
+ * klima_teljesitmeny: sensor.x           # 1.20: a klíma mért teljesítménye – ebből látja, hogy megy-e (nem kötelező)
  * melegviz: Kombi kazán                  # szöveg, ha nincs külön melegvíz-kör
  * haz_teljesitmeny: sensor.haz_teljesitmeny_osszesen
  * szabad_teljesitmeny: sensor.energia_utemezo_szabad_teljesitmeny
@@ -24,7 +25,8 @@
  * kep: /hu_energia_utemezo/haz.jpg       # fotó a házrajz helyett (nem kötelező)
  * teljes: true                          # önálló dashboard (panel nézet): teljes magasság, középre igazítva
  */
-const VERZIO = "1.19.0";
+const VERZIO = "1.20.0";
+/* 1.20.0: klíma mért teljesítménye – sok klíma „idle”-t jelez, miközben alacsony fokozaton fűt */
 /* 1.14.0: hosszú távú megtakarítás és tanulás (Energia-ütemező 1.4.0+) */
 /* 1.13.0: kísérleti egzakt összevetés sora (Energia-ütemező 1.3.0+) */
 /* 1.12.0: előrejelzés pontossága (Energia-ütemező 1.2.0+) */
@@ -145,6 +147,19 @@ const HVAC = { heating: "fűt", idle: "nem fűt", off: "ki", cooling: "hűt", dr
 /* 1.4.1: ha a termosztát nem ad hvac_action-t, az üzemmódja (state) magyarul */
 const MOD = { heat: "fűtés be", cool: "hűtés be", heat_cool: "fűtés-hűtés", auto: "automatikus", off: "ki", dry: "szárítás", fan_only: "ventilátor" };
 const allapot = (s) => { const a = s.attributes; const t = HVAC[a.hvac_action] || MOD[s.state] || s.state; return t; };
+/* 1.20.0: klíma – ha van mért teljesítmény, az dönt (sok klíma „idle”-t jelez, miközben alacsony fokozaton fűt);
+   mérés nélkül fűtés üzemmódban az „idle” = „fűtés be, a klíma szerint most nem fűt” */
+const KLIMA_KUSZOB_W = 50;
+const MEGY = { heat: "fűt", cool: "hűt", dry: "szárít", fan_only: "ventilátor", heat_cool: "megy", auto: "megy" };
+const klimaAllapot = (s, w) => {
+  if (s.state === "off") return "ki";
+  if (w !== null && w !== undefined) {
+    if (w >= KLIMA_KUSZOB_W) return `${MEGY[s.state] || "megy"} (${Math.round(w)} W)`;
+    return s.state === "heat" ? "fűtés be, most nem fűt" : s.state === "cool" ? "hűtés be, most nem hűt" : allapot(s);
+  }
+  if (s.attributes.hvac_action === "idle" && s.state === "heat") return "fűtés be, a klíma szerint most nem fűt";
+  return allapot(s);
+};
 const nagy = (t) => t ? t[0].toUpperCase() + t.slice(1) : t;
 const ARFORRAS = { kedvezmenyes: "rezsicsökkentett (fix)", piaci: "piaci (fix)", mvm: "MVM dinamikus", hupx: "HUPX tőzsdei", ora: "órás tarifa" };
 const datum = (s) => { if (!s) return "–"; const d = new Date(s); return isNaN(d) ? String(s) : d.toLocaleDateString("hu-HU", { year: "numeric", month: "short", day: "numeric" }); };
@@ -152,6 +167,7 @@ const SZERK = {
   haztartas: ["Háztartás", "A Rezsikövető háztartás neve; üresen az első háztartás"],
   futes: ["Fűtés-termosztát", "Bármely termosztát; üresen az első fűtésre képes (HC Thermostat előnyben)"],
   klima: ["Klíma (második hőforrás)", "Nem kötelező"],
+  klima_teljesitmeny: ["Klíma teljesítménye", "W vagy kW, pl. a klíma biztosítékának mérője – ebből látja, hogy fűt-e; nem kötelező"],
   futes_koltseg: ["Fűtés mai költsége (Ft)", "Pl. a HC Thermostat költség-szenzora; nem kötelező"],
   futes_fogyasztas: ["Fűtés fogyasztása", "Pl. a HC Thermostat fogyasztás-szenzora; nem kötelező"],
   melegviz: ["Melegvíz (szöveg)", "Ha nincs ütemezett bojler, pl. „Kombi kazán”"],
@@ -218,7 +234,7 @@ class EnergiaKozpontKartya extends HTMLElement {
       schema: [
         { name: "haztartas", selector: { text: {} } },
         { type: "expandable", name: "", flatten: true, title: "Fűtés és melegvíz", schema: [
-          ent("futes", "climate"), ent("klima", "climate"),
+          ent("futes", "climate"), ent("klima", "climate"), ent("klima_teljesitmeny", "sensor", { device_class: "power" }),
           ent("futes_koltseg", "sensor"), ent("futes_fogyasztas", "sensor"),
           { name: "melegviz", selector: { text: {} } } ] },
         { type: "expandable", name: "", flatten: true, title: "Áram és teljesítmény", schema: [
@@ -261,7 +277,7 @@ class EnergiaKozpontKartya extends HTMLElement {
 
   _figyelt() {
     const c = this._c;
-    return [this._futesId(), ...["napelem", "akku_soc", "futes_koltseg", "futes_fogyasztas", "klima", "haz_teljesitmeny", "szabad_teljesitmeny", "tarifa_ajanlo", "d_kulonbseg"]
+    return [this._futesId(), ...["napelem", "akku_soc", "futes_koltseg", "futes_fogyasztas", "klima", "klima_teljesitmeny", "haz_teljesitmeny", "szabad_teljesitmeny", "tarifa_ajanlo", "d_kulonbseg"]
       .map((k) => c[k]), ...this._utemKapcsolok()].filter(Boolean);
   }
 
@@ -746,6 +762,10 @@ class EnergiaKozpontKartya extends HTMLElement {
     return Object.entries(sz.attributes.fiokok).filter(([n]) => !fixek.has(n)).reduce((a, [, v]) => a + (Number(v) || 0), 0);
   }
 
+  /* 1.20.0: a klíma állapota – mért teljesítmény előnyben (W), utána a HC összegzése, végül a klíma jelzése */
+  _klimaW() { const kw = this._kw("klima_teljesitmeny"); return kw === null ? null : kw * 1000; }
+  _klimaSzoveg(kl) { const w = this._klimaW(); return w === null && kl.attributes.summary_headline ? kl.attributes.summary_headline : klimaAllapot(kl, w); }
+  _klimaMegy(kl) { const w = this._klimaW(); return w !== null ? kl.state !== "off" && w >= KLIMA_KUSZOB_W : kl.attributes.hvac_action === "heating"; }
   _kw(k) { const s = this._st(k); if (!s) return null; const v = parseFloat(s.state); if (isNaN(v)) return null; return (s.attributes.unit_of_measurement || "").toLowerCase() === "w" ? v / 1000 : v; }
 
   /* --- a csempék ------------------------------------------------------------------------------------------------ */
@@ -772,7 +792,7 @@ class EnergiaKozpontKartya extends HTMLElement {
         sor: [futes ? (fa.summary_headline || nagy(allapot(futes))) : "Nincs termosztát",
           futes ? `Bent ${szam(fa.current_temperature, 1)} °C · cél ${szam(fa.temperature, 1)} °C` : null,
           hc ? ([k !== null ? `ma ${ft(k)}` : null, f ? `${szam(f.state, 2)} ${f.attributes.unit_of_measurement || ""}` : null].filter(Boolean).join(" · ") || gazSor) : gazSor,
-          klima ? `Klíma: ${klima.attributes.summary_headline || allapot(klima)}, bent ${szam(klima.attributes.current_temperature, 1)} °C` : null,
+          klima ? `Klíma: ${this._klimaSzoveg(klima)}, bent ${szam(klima.attributes.current_temperature, 1)} °C` : null,
           (() => { const b = tipus("bojler")[0]; return b ? `Melegvíz: ${b[0]} ${b[1].homerseklet != null ? szam(b[1].homerseklet, 0) + " °C" : ""}${b[1].most || b[1].ok === "fut" ? ", fűt" : b[1].kezdes ? ", fűt " + ido(b[1].kezdes) : ""}` : c.melegviz ? `Melegvíz: ${c.melegviz}` : null; })()] });
     } else t.push({ ikon: "mdi:thermometer-water", cim: "Fűtés és melegvíz", halvany: true, sor: ["Nincs termosztát, se gázfiók", "Bármely termosztát vagy Rezsikövető gázfiók"] });
     t.push(haz !== null
@@ -1050,7 +1070,7 @@ class EnergiaKozpontKartya extends HTMLElement {
         if (kl) {
           const a = kl.attributes;
           r.push({ fej: a.friendly_name || "Klíma" });
-          r.push({ c: "Most", e: a.summary_headline || allapot(kl), ent: c.klima, jo: a.hvac_action === "heating" });
+          r.push({ c: "Most", e: this._klimaSzoveg(kl), ent: c.klima_teljesitmeny || c.klima, jo: this._klimaMegy(kl) });
           r.push({ c: "Bent", e: `${szam(a.current_temperature, 1)} °C` });
           if (a.temperature != null) r.push({ c: "Cél", e: `${szam(a.temperature, 1)} °C` });
         }

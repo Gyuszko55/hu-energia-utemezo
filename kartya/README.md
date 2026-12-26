@@ -68,6 +68,7 @@ type: custom:haz-es-rezsi-kartya
 haztartas: Otthon                       # a Rezsikövető háztartás neve
 futes: climate.nappali                  # fűtés-termosztát (bármely climate)
 klima: climate.klima                    # második hőforrás
+klima_teljesitmeny: sensor.klima_power  # a klíma mért teljesítménye (nem kötelező)
 melegviz: Kombi kazán                   # ha nincs ütemezett bojler
 haz_teljesitmeny: sensor.haz_teljesitmeny
 szabad_teljesitmeny: sensor.energia_utemezo_szabad_teljesitmeny
@@ -84,6 +85,7 @@ teljes: true                            # önálló irányítópulton (panel né
 | `haztartas` | a Rezsikövető háztartás neve; üresen az első |
 | `futes` | fűtés-termosztát; üresen az első fűtésre képes, nem rejtett termosztát (HC Thermostat előnyben) |
 | `klima` | második hőforrás (nem kötelező) |
+| `klima_teljesitmeny` | a klíma mért teljesítménye (W/kW, nem kötelező) – ha megadod, ebből látja, hogy a klíma fűt-e (50 W fölött) |
 | `futes_koltseg`, `futes_fogyasztas` | a fűtés mai költsége és fogyasztása (pl. HC Thermostat szenzorai) |
 | `melegviz` | szöveg, ha nincs ütemezett bojler |
 | `haz_teljesitmeny` | a ház pillanatnyi teljesítménye (W vagy kW) |
@@ -100,6 +102,7 @@ A régi típusnév (`custom:energia-kozpont-kartya`) is működik.
 
 ## Változások
 
+- **1.20.0** (2026-12-26, Energia-ütemező 1.7.0) – a klíma állapota a mért teljesítményből (`klima_teljesitmeny`): sok klíma „idle”-t jelez, miközben alacsony fokozaton fűt; mérés nélkül fűtés üzemmódban „fűtés be, a klíma szerint most nem fűt”.
 - **1.19.0** (2026-12-26, Energia-ütemező 1.6.0) – az előfizetéses fiók (Rezsikövető 2.11.1+) tételei behúzott alsorokként a Számla és a Minden szerződéstípus felugróban: e havi díj és állapot (fizetve / fizetendő / lejárt), a szerződéseknél a feltételek is.
 - **1.18.3** (2026-12-25, Energia-ütemező 1.5.8) – a Minden szerződéstípus felugróban is fiókonként a tárgyhavi számla a Számla felugró logikájával (az időszak eddig / várható helyett).
 - **1.18.2** (2026-12-25, Energia-ütemező 1.5.7) – a Számla csempén is a tárgyhónap összes számlája („Decemberben …”, alatta számlázott + még nem érkezett).

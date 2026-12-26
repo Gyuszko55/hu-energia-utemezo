@@ -1,5 +1,19 @@
 # Változásnapló
 
+## 1.7.0 – 2026-12-26
+
+- **Autótöltés – 6 A alsó határ minden fázison:** az autótöltő legkisebb teljesítménye eddig egy fázisra volt számolva
+  (1,4 kW), így háromfázisú töltőnél a tervező 6 A alatti áramot is tervezhetett. Mostantól 6 A × a töltő fázisszáma
+  (háromfázisú töltőnél 4,14 kW), a beírt „legkisebb teljesítmény” sem mehet ez alá, és a töltőáram-entitásra sosem
+  kerül 6 A-nél kisebb érték, akkor sem, ha az entitás minimuma 0.
+- **Kímélő töltés (autó, alapból be):** a menő töltést rövid (legfeljebb 1 órás) tervezett szünetre nem kapcsolja ki,
+  hanem a legkisebb árammal (6 A) tölt tovább – ez kíméli az autó fedélzeti töltőjét és a töltő reléjét. Kapcsolni csak
+  a töltés elején, végén, hosszabb szünetnél vagy a kismegszakító-korlát miatt kapcsol (a korlát előbbre való). A
+  minimális be- és kikapcsolt idő autónál 15 perc (eddig 5). Az eszköz beállításaiban kikapcsolható.
+- **Ház és rezsi kártya (1.20.0) – klíma mért teljesítménye:** új, nem kötelező `klima_teljesitmeny` mező. Sok klíma
+  „idle”-t jelez, miközben alacsony fokozaton fűt; a mért teljesítményből (50 W fölött) a kártya a valóságot mutatja,
+  pl. „fűt (291 W)”. Mérés nélkül fűtés üzemmódban az „idle” helyett „fűtés be, a klíma szerint most nem fűt”.
+
 ## 1.6.0 – 2026-12-26
 
 - **Ház és rezsi kártya (1.19.0) – előfizetések tételenként:** a Rezsikövető 2.11.1-től az előfizetéses (Előfizetések és

@@ -11,7 +11,8 @@ Megtervezi, mikor töltsön az elektromos autó, mikor töltsön vagy merítsen 
 ## Mit tud
 
 - **Legolcsóbb negyedórák a határidő előtt.** A2/H/GEO-n a völgyidőszak, D-n a negyedórás ár szerint.
-- **Kismegszakító-korlát.** Fázisok × amper × 230 V. A mostani negyedórában a ház mért teljesítményével számol, a jövőben a beállított alapterheléssel. Az autótöltő ilyenkor kisebb árammal tölt (legalább 6 A); a nem szabályozható fogyasztó vár.
+- **Kismegszakító-korlát.** Fázisok × amper × 230 V. A mostani negyedórában a ház mért teljesítményével számol, a jövőben a beállított alapterheléssel. Az autótöltő ilyenkor kisebb árammal tölt (legalább 6 A minden fázisán, háromfázisú töltőnél 4,14 kW); a nem szabályozható fogyasztó vár.
+- **Kímélő autótöltés (1.7.0, alapból be).** Rövid (legfeljebb 1 órás) tervezett szünetre nem kapcsolja ki a töltőt, hanem 6 A-en tölt tovább; kapcsolni csak a töltés elején, végén, hosszabb szünetnél vagy a korlát miatt kapcsol, legfeljebb negyedóránként. Kíméli az autó fedélzeti töltőjét és a relét. Eszközönként kikapcsolható.
 - **Napelem-többlet.** Amit a többlet fedez, az átvételi áron számít, és egy negyedórában csak egyszer osztja ki.
 - **Azonnal kapcsoló** eszközönként: most, a korlátig.
 - **Miért?** szenzor magyar indoklással.

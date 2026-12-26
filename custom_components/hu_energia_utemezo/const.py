@@ -79,6 +79,10 @@ CONF_KISUT_HATASFOK = "kisut_hatasfok"
 CONF_RUGALMASSAG = "rugalmassag"
 RUGALMASSAG = {"nagy": 0.0, "kozepes": 1.0, "kicsi": 4.0}  # Ft/kWh óránként
 CONF_INDITAS_FT = "inditas_ft"
+CONF_KIMELO = "kimelo_toltes"  # 1.7.0, autó: rövid szünetnél kikapcsolás helyett 6 A-en tartja (alap: be)
+AUTO_MIN_A = 6  # 1.7.0: autótöltő legkisebb árama (IEC 61851) – ennél kisebbet sosem állít be
+KIMELO_MINIDO_PERC = 15  # 1.7.0: kímélő autótöltésnél a minimális be- és kikapcsolt idő (perc)
+KIMELO_SZUNET_PERC = 60  # 1.7.0: ennél rövidebb tervezett szünetben nem kapcsol ki, csak 6 A-re vesz vissza
 INDITAS_FT = {"auto": 5.0, "akku": 5.0, "bojler": 2.0, "fogyaszto": 0.0}  # alapérték típusonként
 
 TIPUSOK = ("auto", "akku", "fogyaszto", "bojler")
