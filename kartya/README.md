@@ -43,7 +43,7 @@ Az ár-sávhoz a Rezsikövető Árgörbe szenzora kell (`argorbe:`; üresen az e
 
 | Forrás | Mit ad | Ha nincs |
 |---|---|---|
-| Rezsikövető 2.6.0+ (`hu_rezsi.osszesites`, 5 percenként) | számlák, fiókok, árgörbe, gázfogyasztás, tarifák | a Költségek oldal csempéi halványak |
+| Rezsikövető 2.6.0+ (`hu_rezsi.osszesites`, 5 percenként) | számlák, fiókok, árgörbe, gázfogyasztás, tarifák; 2.15.0+: hónaplapozás a Költségek oldalon | a Költségek oldal csempéi halványak |
 | Energia-ütemező (`hu_energia_utemezo.terv`) | autótöltés, bojler, ütemezett fogyasztók, korlát | ezek a csempék halványak |
 | Bármely termosztát (`climate`) | fűt-e, bent és cél hőmérséklet | „Nincs termosztát” |
 | [HC Thermostat](https://github.com/Gyuszko55/hc-thermostat) (nem kötelező) | „miért fűt” szöveg, hőigény, a fűtés mai költsége és fogyasztása | helyette a Rezsikövető gázfiókjának havi adatai látszanak |
@@ -102,6 +102,7 @@ A régi típusnév (`custom:energia-kozpont-kartya`) is működik.
 
 ## Változások
 
+- **1.21.0** (2026-12-30, Energia-ütemező 1.8.0) – a Költségek oldalon hónaplapozás: jobbra-balra húzva (vagy ‹ › gombbal) az előző / következő hónap számlái a Számla csempén és a Számla, ill. a Minden szerződéstípus felugróban, pénztárkönyv szerint (a kifizetés hónapja). Visszafelé az első tárolt számláig, előre a következő hónapig. Rezsikövető 2.15.0+ kell hozzá.
 - **1.20.0** (2026-12-26, Energia-ütemező 1.7.0) – a klíma állapota a mért teljesítményből (`klima_teljesitmeny`): sok klíma „idle”-t jelez, miközben alacsony fokozaton fűt; mérés nélkül fűtés üzemmódban „fűtés be, a klíma szerint most nem fűt”.
 - **1.19.0** (2026-12-26, Energia-ütemező 1.6.0) – az előfizetéses fiók (Rezsikövető 2.11.1+) tételei behúzott alsorokként a Számla és a Minden szerződéstípus felugróban: e havi díj és állapot (fizetve / fizetendő / lejárt), a szerződéseknél a feltételek is.
 - **1.18.3** (2026-12-25, Energia-ütemező 1.5.8) – a Minden szerződéstípus felugróban is fiókonként a tárgyhavi számla a Számla felugró logikájával (az időszak eddig / várható helyett).

@@ -25,7 +25,7 @@
  * kep: /hu_energia_utemezo/haz.jpg       # fotó a házrajz helyett (nem kötelező)
  * teljes: true                          # önálló dashboard (panel nézet): teljes magasság, középre igazítva
  */
-const VERZIO = "1.20.0";
+const VERZIO = "1.21.0";
 /* 1.20.0: klíma mért teljesítménye – sok klíma „idle”-t jelez, miközben alacsony fokozaton fűt */
 /* 1.14.0: hosszú távú megtakarítás és tanulás (Energia-ütemező 1.4.0+) */
 /* 1.13.0: kísérleti egzakt összevetés sora (Energia-ütemező 1.3.0+) */
@@ -308,9 +308,9 @@ class EnergiaKozpontKartya extends HTMLElement {
     return (a?.attributes?.pontok || []).map((q) => ({ t: new Date(q.t).getTime(), v: q.ar == null ? null : Number(q.ar) }));
   }
 
-  async _szolg(domain, service) {
+  async _szolg(domain, service, service_data = {}) {
     try {
-      const r = await this._hass.callWS({ type: "call_service", domain, service, service_data: {}, return_response: true });
+      const r = await this._hass.callWS({ type: "call_service", domain, service, service_data, return_response: true });
       return r?.response ?? null;
     } catch (e) { return null; }
   }
@@ -324,6 +324,8 @@ class EnergiaKozpontKartya extends HTMLElement {
     const hh = (rezsi?.haztartasok || []);
     this._haz = hh.find((h) => h.nev === this._c.haztartas) || hh[0] || null;
     this._utem = utem?.utemezok ? Object.values(utem.utemezok)[0] : null;
+    this._hazHo = {};  // 1.21.0: a lapozott hónapok adata frissítéskor újra kell
+    if (this._honap) this._honapBetolt(this._honap);
     this._frissitve = new Date();
     if (this._utem && this._hass.user?.is_admin) this._alokBetolt();
     if (!this._urlap?.flow && !this._szimFokusz()) this._rajzol();
@@ -391,6 +393,42 @@ class EnergiaKozpontKartya extends HTMLElement {
     } catch (e) { u.kuld = false; u.hiba = `Nem sikerült törölni: ${e?.message || e?.body?.message || String(e)}`; }
     this._rajzol();
   }
+  /* --- 1.21.0: hónaplapozás a Költségek oldalon (Rezsikövető 2.15.0+: hu_rezsi.osszesites honap) ------------------ */
+  _mostHo() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; }
+  _hoPlusz(ho, n) { const [e, h] = ho.split("-").map(Number), m = h - 1 + n; return `${e + Math.floor(m / 12)}-${String(((m % 12) + 12) % 12 + 1).padStart(2, "0")}`; }
+  /* a kiválasztott hónap háztartás-adata (a mostani hónapnál, vagy amíg tölt: a mai) */
+  _hHo() { return (this._honap && this._hazHo?.[this._honap]) || this._haz; }
+  _lapozhato() { return !!this._haz?.honapok; }
+  _honapLep(n) {
+    const hk = this._haz?.honapok; if (!hk) return;
+    const most = this._mostHo(), uj = this._hoPlusz(this._honap || most, n);
+    if (uj < hk.tol || uj > hk.ig) return;
+    this._honap = uj === most ? null : uj;
+    if (this._honap && !this._hazHo?.[uj]) this._honapBetolt(uj);
+    this._rajzol();
+  }
+  async _honapBetolt(ho) {
+    if (this._hoTolt === ho) return;
+    this._hoTolt = ho;
+    const r = await this._szolg("hu_rezsi", "osszesites", { honap: ho });
+    if (this._hoTolt === ho) this._hoTolt = null;
+    const hh = r?.haztartasok || [];
+    const h = hh.find((x) => x.nev === this._haz?.nev) || hh[0];
+    if (h) { this._hazHo = { ...(this._hazHo || {}), [ho]: h }; }
+    if (this._honap === ho && !this._urlap?.flow && !this._szimFokusz()) this._rajzol();
+  }
+  _honapSav() {
+    if (!this._lapozhato()) return "";
+    const hk = this._haz.honapok, most = this._mostHo(), ho = this._honap || most;
+    const d = new Date(`${ho}-01T12:00:00`), nev = `${d.getFullYear()}. ${d.toLocaleString("hu-HU", { month: "long" })}`;
+    const tolt = this._honap && !this._hazHo?.[this._honap];
+    const jel = !this._honap ? "ez a hónap" : ho > most ? "várható" : tolt ? "betöltés…" : "elmúlt hónap";
+    return `<div class="honapsav" role="group" aria-label="Hónap">
+      <button data-ho="-1" aria-label="Előző hónap" ${this._hoPlusz(ho, -1) < hk.tol ? "disabled" : ""}><ha-icon icon="mdi:chevron-left"></ha-icon></button>
+      <button class="honev" data-ho="0" ${this._honap ? "" : "disabled"} title="${this._honap ? "Vissza a mostani hónapra" : ""}"><b>${esc(nev)}</b><small>${jel}</small></button>
+      <button data-ho="1" aria-label="Következő hónap" ${this._hoPlusz(ho, 1) > hk.ig ? "disabled" : ""}><ha-icon icon="mdi:chevron-right"></ha-icon></button></div>`;
+  }
+
   /* 1.18.1: a tárgyhónap összes számlája – számlázott (a nincs fizetendő, pl. jóváíró számla 0) + számolt, még nem érkezett */
   _targyhoOssz(lista, mi = null) {
     const vannak = lista.filter((f) => f.targyho !== undefined);
@@ -818,7 +856,7 @@ class EnergiaKozpontKartya extends HTMLElement {
   }
 
   _penz() {
-    const c = this._c, h = this._haz, u = this._utem;
+    const c = this._c, h = this._hHo(), u = this._utem, mas = !!this._honap;
     const t = [];
     if (h) {
       const hb = this._hitelBontas(h);
@@ -827,19 +865,19 @@ class EnergiaKozpontKartya extends HTMLElement {
         const hoBan = this._honapBan(o.th_ho);
         return [`${elotag}${elotag ? hoBan : hoBan[0].toUpperCase() + hoBan.slice(1)} ${ft(o.ossz)}`,
           `számlázott ${ft(o.szamlazott)}${o.varhato ? ` + még nem érkezett ~${ft(o.varhato)}` : ""}`]; };
-      const fkAkt = (h.fiokok || []).filter((f) => !f.megszunt);
+      const fkAkt = (h.fiokok || []).filter((f) => !f.megszunt || (mas && f.targyho?.szamlak?.length));
       if (hb) {
         const { rezsi: rz, hitel: hi } = hb;
         const thR = thCsempe(fkAkt.filter((f) => !hi.fiokok.includes(f)), "Rezsi "), thH = this._targyhoOssz(hi.fiokok);
         t.push({ ikon: "mdi:file-document-check-outline", cim: "Számla előrejelzése és ellenőrzése",
           sor: [...(thR || [`Rezsi ebben az időszakban várhatóan ${ft(rz.varhato_ft)}`, `Eddig ${ft(this._eddig(h))} (fix díjak nélkül)`]),
-            rz.fizetendo_ft ? `Fizetendő rezsi ${ft(rz.fizetendo_ft)}${rz.hatarido ? ", határidő " + nap(rz.hatarido) : ""}` : "Nincs fizetendő rezsiszámla",
-            `${hi.nev}: ${thH ? ft(thH.ossz) : ft(hi.havi_ft) + "/hó"}${hi.fizetendo_ft ? `, fizetendő ${ft(hi.fizetendo_ft)}${hi.hatarido ? " · " + nap(hi.hatarido) : ""}` : ""}`] });
+            mas ? null : rz.fizetendo_ft ? `Fizetendő rezsi ${ft(rz.fizetendo_ft)}${rz.hatarido ? ", határidő " + nap(rz.hatarido) : ""}` : "Nincs fizetendő rezsiszámla",
+            `${hi.nev}: ${thH ? ft(thH.ossz) : ft(hi.havi_ft) + "/hó"}${!mas && hi.fizetendo_ft ? `, fizetendő ${ft(hi.fizetendo_ft)}${hi.hatarido ? " · " + nap(hi.hatarido) : ""}` : ""}`].filter(Boolean) });
       } else
       t.push({ ikon: "mdi:file-document-check-outline", cim: "Számla előrejelzése és ellenőrzése",
         sor: [...(thCsempe(fkAkt) || [`Ebben az időszakban várhatóan ${ft(h.varhato_ft)}`, `Eddig ${ft(this._eddig(h))} (fix díjak nélkül)`]),
-          h.fizetendo_ft ? `Fizetendő ${ft(h.fizetendo_ft)}${h.kovetkezo_hatarido ? ", határidő " + nap(h.kovetkezo_hatarido) : ""}` : "Nincs fizetendő számla"] });
-      const fk = (h.fiokok || []).filter((f) => !f.megszunt);
+          mas ? null : h.fizetendo_ft ? `Fizetendő ${ft(h.fizetendo_ft)}${h.kovetkezo_hatarido ? ", határidő " + nap(h.kovetkezo_hatarido) : ""}` : "Nincs fizetendő számla"].filter(Boolean) });
+      const fk = (h.fiokok || []).filter((f) => !f.megszunt || (mas && f.targyho?.szamlak?.length));
       const fajta = [...new Set(fk.map((f) => KOZMU[f.kozmu] || f.kozmu))];
       t.push({ ikon: "mdi:handshake-outline", cim: "Minden szerződéstípus és szolgáltató",
         sor: [`${fk.length} fiók: ${fajta.join(", ")}`, fk.filter((f) => f.kozmu === "villany").map((f) => f.nev).join(" · ") || null] });
@@ -923,8 +961,9 @@ class EnergiaKozpontKartya extends HTMLElement {
   }
 
   _reszlet(k, t) {
-    const c = this._c, h = this._haz, u = this._utem, S = this._hass.states;
-    const fk = (h?.fiokok || []).filter((f) => !f.megszunt);
+    const havi = k === "szamla" || k === "szerzodes", mas = havi && !!this._honap;  // 1.21.0: a lapozott hónap
+    const c = this._c, h = havi ? this._hHo() : this._haz, u = this._utem, S = this._hass.states;
+    const fk = (h?.fiokok || []).filter((f) => !f.megszunt || (mas && f.targyho?.szamlak?.length));
     const villany = fk.filter((f) => f.kozmu === "villany");
     const eszk = Object.entries(u?.eszkozok || {});
     const r = [];
@@ -1138,26 +1177,26 @@ class EnergiaKozpontKartya extends HTMLElement {
           if (thR) r.push(thR); else {
             r.push({ c: "Várható ebben az időszakban", e: ft(rz.varhato_ft) });
             r.push({ c: "Eddig", e: ft(this._eddig(h)), al: "a fix díjas fiókok (havi-, negyedéves díj) nélkül" }); }
-          r.push({ c: "Fizetendő", e: ft(rz.fizetendo_ft), al: rz.hatarido ? `legközelebbi határidő: ${datum(rz.hatarido)}` : null, rossz: rz.lejart_ft > 0 });
-          if (rz.lejart_ft) r.push({ c: "Lejárt", e: ft(rz.lejart_ft), rossz: true });
+          if (!mas) r.push({ c: "Fizetendő", e: ft(rz.fizetendo_ft), al: rz.hatarido ? `legközelebbi határidő: ${datum(rz.hatarido)}` : null, rossz: rz.lejart_ft > 0 });
+          if (!mas && rz.lejart_ft) r.push({ c: "Lejárt", e: ft(rz.lejart_ft), rossz: true });
           r.push({ fej: hi.nev });
           const thH = this._targyhoOssz(hi.fiokok, hi.resz_cimke);
           r.push(thH || { c: hi.havi_cimke, e: ft(hi.havi_ft) });
-          r.push({ c: "Fizetendő", e: ft(hi.fizetendo_ft), al: hi.hatarido ? `esedékes: ${datum(hi.hatarido)}` : null, rossz: hi.lejart_ft > 0 });
-          if (hi.lejart_ft) r.push({ c: "Lejárt", e: ft(hi.lejart_ft), rossz: true });
+          if (!mas) r.push({ c: "Fizetendő", e: ft(hi.fizetendo_ft), al: hi.hatarido ? `esedékes: ${datum(hi.hatarido)}` : null, rossz: hi.lejart_ft > 0 });
+          if (!mas && hi.lejart_ft) r.push({ c: "Lejárt", e: ft(hi.lejart_ft), rossz: true });
           r.push({ fej: "Együtt" });
           const thE = thR && thH ? this._targyhoOssz(fk, "együtt") : null;
           r.push(thE ? { ...thE, al: `rezsi ${ft(thR.ossz)} + ${hi.resz_cimke} ${ft(thH.ossz)} · ${thE.al}` }
             : { c: "Várható ebben az időszakban", e: ft(rz.varhato_ft + hi.varhato_ft), al: `rezsi ${ft(rz.varhato_ft)} + ${hi.resz_cimke} ${ft(hi.varhato_ft)}` });
-          r.push({ c: "Fizetendő", e: ft(h.fizetendo_ft), al: h.kovetkezo_hatarido ? `legközelebbi határidő: ${datum(h.kovetkezo_hatarido)}` : null, rossz: h.lejart_ft > 0 });
+          if (!mas) r.push({ c: "Fizetendő", e: ft(h.fizetendo_ft), al: h.kovetkezo_hatarido ? `legközelebbi határidő: ${datum(h.kovetkezo_hatarido)}` : null, rossz: h.lejart_ft > 0 });
         } else if (h) {
           r.push({ fej: h.nev });
           const th = this._targyhoOssz(fk);
           if (th) r.push(th); else {
             r.push({ c: "Várható ebben az időszakban", e: ft(h.varhato_ft) });
             r.push({ c: "Eddig", e: ft(this._eddig(h)), al: "a fix díjas fiókok (havi-, negyedéves díj) nélkül" }); }
-          r.push({ c: "Fizetendő", e: ft(h.fizetendo_ft), al: h.kovetkezo_hatarido ? `legközelebbi határidő: ${datum(h.kovetkezo_hatarido)}` : null, rossz: h.lejart_ft > 0 });
-          if (h.lejart_ft) r.push({ c: "Lejárt", e: ft(h.lejart_ft), rossz: true });
+          if (!mas) r.push({ c: "Fizetendő", e: ft(h.fizetendo_ft), al: h.kovetkezo_hatarido ? `legközelebbi határidő: ${datum(h.kovetkezo_hatarido)}` : null, rossz: h.lejart_ft > 0 });
+          if (!mas && h.lejart_ft) r.push({ c: "Lejárt", e: ft(h.lejart_ft), rossz: true });
         }
         if (h && fk.some((f) => f.targyho !== undefined)) {
           // 1.18.0 (Rezsikövető 2.10.3+): fiókonként a tárgyhónap számlája – megérkezett: normál; még nem érkezett, de
@@ -1241,8 +1280,8 @@ class EnergiaKozpontKartya extends HTMLElement {
       <div class="szoveg"><div class="cim">${esc(t.cim)}</div>${sor}</div></div>`;
   }
 
-  _oszlop(cim, csempek) {
-    return `<div class="oszlop"><div class="fej">${cim}</div>${csempek.map((t) => this._csempe(t)).join("")}</div>`;
+  _oszlop(cim, csempek, penz = false) {
+    return `<div class="oszlop${penz ? " penz" : ""}"><div class="fej">${cim}</div>${penz ? this._honapSav() : ""}${csempek.map((t) => this._csempe(t)).join("")}</div>`;
   }
 
   _rajzol() {
@@ -1260,8 +1299,8 @@ class EnergiaKozpontKartya extends HTMLElement {
     const keskeny = this._keskeny ?? this.clientWidth < 620;
     const oszlopok = keskeny
       ? `<div class="fulek"><button data-ful="energia" class="${this._fül === "energia" ? "akt" : ""}">Működés</button><button data-ful="penz" class="${this._fül === "penz" ? "akt" : ""}">Költségek</button></div>
-         <div class="racs egy">${this._fül === "energia" ? this._oszlop("Mi történik a házban", en) : this._oszlop("Mibe kerül", pe)}</div>`
-      : `<div class="racs">${this._oszlop("Mi történik a házban", en)}${this._oszlop("Mibe kerül", pe)}</div>`;
+         <div class="racs egy">${this._fül === "energia" ? this._oszlop("Mi történik a házban", en) : this._oszlop("Mibe kerül", pe, true)}</div>`
+      : `<div class="racs">${this._oszlop("Mi történik a házban", en)}${this._oszlop("Mibe kerül", pe, true)}</div>`;
     const vez = Object.values(this._utem?.vezerles || {}).some(Boolean);
     this.shadowRoot.innerHTML = `<style>${STILUS}</style><ha-card class="${this._c.teljes ? "teljes" : ""}">
       <div class="cimsor"><div class="nagy"><span class="feher">Ház</span><span class="zold"> és rezsi</span></div>
@@ -1274,8 +1313,21 @@ class EnergiaKozpontKartya extends HTMLElement {
       ${this._nyitott ? this._ablak(this._nyitott) : ""}
     </ha-card>`;
     this.shadowRoot.querySelectorAll("[data-ful]").forEach((b) => b.addEventListener("click", () => { this._fül = b.dataset.ful; this._rajzol(); }));
+    this.shadowRoot.querySelectorAll(".honapsav [data-ho]").forEach((b) => b.addEventListener("click", (ev) => {
+      ev.stopPropagation(); const n = Number(b.dataset.ho);
+      if (n) this._honapLep(n); else if (this._honap) { this._honap = null; this._rajzol(); } }));
+    /* 1.21.0: a Költségek oszlopon jobbra-balra húzás = előző / következő hónap (balra húzva a következő) */
+    const po = this.shadowRoot.querySelector(".oszlop.penz");
+    if (po && this._lapozhato()) {
+      let x0 = null, y0 = 0;
+      po.addEventListener("touchstart", (ev) => { const t = ev.touches[0]; x0 = t.clientX; y0 = t.clientY; }, { passive: true });
+      po.addEventListener("touchend", (ev) => {
+        if (x0 === null) return; const t = ev.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
+        if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) { this._huzva = Date.now(); this._honapLep(dx < 0 ? 1 : -1); }
+      }, { passive: true });
+    }
     this.shadowRoot.querySelectorAll(".csempe[data-k]").forEach((el) => {
-      const nyit = (ev) => { ev.stopPropagation(); this._urlapMegse(true); this._nyitott = el.dataset.k; this._rajzol();
+      const nyit = (ev) => { ev.stopPropagation(); if (this._huzva && Date.now() - this._huzva < 500) return; this._urlapMegse(true); this._nyitott = el.dataset.k; this._rajzol();
         const c = this._c, kell = { futes: [this._futesId()], mero: [c.haz_teljesitmeny], korlat: [c.haz_teljesitmeny] }[this._nyitott];
         if (kell) this._elozmeny(kell);
         if (this._nyitott === "napelem" && this._csempek?.napelem?.halvany && this._szimVan() && !this._szimAllapot().e && !this._szim.tolt) this._szimFuttat(); };
@@ -1334,6 +1386,12 @@ ha-card.teljes .foto{margin:6px -22px 10px}ha-card.teljes .foto img{max-height:4
 .haz .auto{fill:#dfe8f2;stroke:#cfe9ff;stroke-width:2}.haz .kerek{fill:#0b1b33;stroke:#cfe9ff;stroke-width:2}.haz .tolto{fill:#0f2a4a;stroke:#8cff6b;stroke-width:2}
 .racs{display:grid;grid-template-columns:1fr 1fr;gap:12px}.racs.egy{grid-template-columns:1fr}
 .oszlop{border:1.5px solid rgba(46,230,230,.55);border-radius:16px;background:rgba(8,22,44,.55);padding:0 10px 6px;box-shadow:0 0 18px rgba(46,230,230,.12) inset}
+.honapsav{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 6px}
+.honapsav button{background:none;border:0;color:#cfe9ff;cursor:pointer;padding:4px;border-radius:10px;display:flex;align-items:center;justify-content:center;font:inherit}
+.honapsav button[disabled]{opacity:.25;cursor:default}.honapsav button:not([disabled]):hover{background:rgba(46,230,230,.12)}
+.honapsav .honev{flex:1;flex-direction:column;line-height:1.15}.honapsav .honev[disabled]{opacity:1}
+.honapsav .honev b{font-size:15px;color:#fff}.honapsav .honev small{font-size:11.5px;opacity:.75}
+.oszlop.penz{touch-action:pan-y}
 .fej{margin:0 -10px 6px;padding:9px 10px;border-radius:14px 14px 18px 18px;background:linear-gradient(90deg,#8cff6b,#2ee6e6);color:#06162b;font-weight:900;text-align:center;font-size:15.5px;letter-spacing:.3px;text-transform:uppercase}
 .csempe{display:flex;gap:12px;align-items:center;padding:9px 2px;border-bottom:1px solid rgba(207,233,255,.12);cursor:default}
 .csempe:last-child{border-bottom:none}.csempe[data-ent]{cursor:pointer}
