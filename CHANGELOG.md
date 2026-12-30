@@ -1,5 +1,14 @@
 # Változásnapló
 
+## 1.8.0 – 2026-12-30
+
+- **Ház és rezsi kártya (1.21.0) – hónaplapozás a Költségek oldalon:** a „Mibe kerül” oszlopot jobbra-balra húzva
+  (vagy a hónapnév melletti ‹ › gombbal) az előző, illetve a következő hónap számlái látszanak: a Számla csempe és a
+  Számla, valamint a Minden szerződéstípus felugró az adott hónapra szól. Visszafelé az első tárolt számla hónapjáig,
+  előre a következő hónapig (az már becslés: a kiállított és a várható számlák) lehet lapozni; a hónapnévre koppintva
+  vissza a mostanira. Múlt hónapban a fizetendő sor nem látszik (az mindig a mai állapot). A többi csempe (árak,
+  tarifa, ütemező) a mai állapotot mutatja. Rezsikövető 2.15.0 kell hozzá; régebbivel nincs lapozás.
+
 ## 1.7.0 – 2026-12-26
 
 - **Autótöltés – 6 A alsó határ minden fázison:** az autótöltő legkisebb teljesítménye eddig egy fázisra volt számolva
