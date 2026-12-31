@@ -29,14 +29,14 @@ const r = sorok(h);
 assert.ok(r.some((x) => x.fej === "Fiókonként · decemberi számla"), "fejléc");
 // megérkezett és fizetett: normál összeg, zöld pipa
 const g = sor(h, "Gáz"); assert.match(g.e, /^12[\s ]?000 Ft$/); assert.equal(g.pipa, true); assert.ok(!g.varhato); assert.match(g.al, /fizetve/);
-// megérkezett, nem fizetett: normál, határidővel, pipa nélkül
-const v = sor(h, "Villany"); assert.match(v.e, /9[\s ]?000 Ft/); assert.equal(v.pipa, false); assert.ok(!v.varhato); assert.match(v.al, /befizetendő · határidő/);
+// megérkezett, nem fizetett: dőlt narancs (1.21.1), határidővel, pipa nélkül
+const v = sor(h, "Villany"); assert.match(v.e, /9[\s ]?000 Ft/); assert.equal(v.pipa, false); assert.equal(v.varhato, true); assert.match(v.al, /befizetendő · határidő/);
 // még nem érkezett, de esedékes: narancs dőlt (varhato), ~ jellel
 const w = sor(h, "Víz"); assert.equal(w.varhato, true); assert.match(w.e, /^~5[\s ]?500 Ft$/); assert.match(w.al, /még nem érkezett/);
 // több hónapos ütem, nem ebben a hónapban: nincs összeg
 const s = sor(h, "Szemét"); assert.equal(s.e, ""); assert.match(s.al, /ebben a hónapban nincs számla · következő számla/);
 // lejárt: rossz jelölés
-const t = sor(h, "Telefon"); assert.equal(t.rossz, true); assert.match(t.al, /lejárt/);
+const t = sor(h, "Telefon"); assert.equal(t.rossz, true); assert.ok(!t.varhato); assert.match(t.al, /lejárt/);
 // 1.18.1: a várható / eddig helyett a tárgyhónap összes számlája (számlázott + számolt, még nem érkezett)
 const o = sorok(h).find((x) => x.c === "Decemberi számlák összesen");
 assert.ok(o, "összesítő sor"); assert.match(o.e, /^33[\s ]?500 Ft$/);
@@ -46,6 +46,13 @@ assert.ok(!sorok(h).some((x) => x.c === "Várható ebben az időszakban" || x.c 
 const jo = sorok(haz([fiok({ nev: "V", kozmu: "villany", targyho: th({ szamlak: [szla({ osszeg_ft: -9000, nincs_fizetendo: true })] }) }),
   fiok({ nev: "G", kozmu: "gaz", targyho: th({ varhato_ft: 1000 }) })])).find((x) => x.c === "Decemberi számlák összesen");
 assert.match(jo.e, /^1[\s ]?000 Ft$/);
+// 1.21.1: a mínuszos számla a fiók sorában is 0; a lezárt fiók végszámlája (nem „nincs fizetendő”) mínuszként számít
+const mh = haz([fiok({ nev: "V", kozmu: "villany", targyho: th({ szamlak: [szla({ osszeg_ft: -9000, nincs_fizetendo: true })] }) }),
+  fiok({ nev: "G", kozmu: "gaz", targyho: th({ szamlak: [szla({ osszeg_ft: -4000, fizetve: true })] }) }),
+  fiok({ nev: "Z", kozmu: "viz", targyho: th({ szamlak: [szla({ osszeg_ft: 5000, fizetve: true })] }) })]);
+assert.match(sor(mh, "V").e, /^0 Ft$/); assert.match(sor(mh, "V").al, /nincs fizetendő/); assert.ok(!sor(mh, "V").varhato);
+assert.match(sor(mh, "G").e, /^[-−–]4[\s ]?000 Ft$/);
+assert.match(sorok(mh).find((x) => x.c === "Decemberi számlák összesen").e, /^1[\s ]?000 Ft$/);
 // régi Rezsikövető (targyho nélkül): a régi eddig / várható nézet
 const regi = sorok(haz([fiok({ nev: "Gáz", kozmu: "gaz" })]));
 assert.ok(regi.some((x) => x.fej === "Fiókonként · eddig / várható"));
