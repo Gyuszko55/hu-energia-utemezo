@@ -25,7 +25,7 @@
  * kep: /hu_energia_utemezo/haz.jpg       # fotó a házrajz helyett (nem kötelező)
  * teljes: true                          # önálló dashboard (panel nézet): teljes magasság, középre igazítva
  */
-const VERZIO = "1.21.0";
+const VERZIO = "1.21.1";
 /* 1.20.0: klíma mért teljesítménye – sok klíma „idle”-t jelez, miközben alacsony fokozaton fűt */
 /* 1.14.0: hosszú távú megtakarítás és tanulás (Energia-ütemező 1.4.0+) */
 /* 1.13.0: kísérleti egzakt összevetés sora (Energia-ütemező 1.3.0+) */
@@ -430,11 +430,13 @@ class EnergiaKozpontKartya extends HTMLElement {
   }
 
   /* 1.18.1: a tárgyhónap összes számlája – számlázott (a nincs fizetendő, pl. jóváíró számla 0) + számolt, még nem érkezett */
+  /* 1.21.1: a mínuszos számla nem számít; a lezárt fiók végszámlája (nem „nincs fizetendő”) mínuszként igen */
+  _szOssz(x) { return x.nincs_fizetendo ? 0 : x.osszeg_ft || 0; }
   _targyhoOssz(lista, mi = null) {
     const vannak = lista.filter((f) => f.targyho !== undefined);
     if (!vannak.length) return null;
     let szamlazott = 0, fizetve = 0, varhato = 0;
-    vannak.forEach((f) => { (f.targyho?.szamlak || []).forEach((x) => { const o = x.nincs_fizetendo ? 0 : Math.max(0, x.osszeg_ft || 0);
+    vannak.forEach((f) => { (f.targyho?.szamlak || []).forEach((x) => { const o = this._szOssz(x);
       szamlazott += o; if (x.fizetve) fizetve += o; }); varhato += f.targyho?.varhato_ft || 0; });
     const ho = this._honapNev(vannak.find((f) => f.targyho)?.targyho?.ho);
     return { c: `${ho[0].toUpperCase()}${ho.slice(1)} számlák${mi && mi !== "együtt" ? "" : " összesen"}`, e: ft(szamlazott + varhato), ossz: szamlazott + varhato, szamlazott, varhato, th_ho: vannak.find((f) => f.targyho)?.targyho?.ho,
@@ -459,14 +461,14 @@ class EnergiaKozpontKartya extends HTMLElement {
     if (!th) return { c: f.nev, e: "", al: [kov, eves].filter(Boolean).join(" · ") || null };
     const sz = th.szamlak || [];
     if (sz.length) {
-      const osszeg = sz.reduce((a, x) => a + (x.osszeg_ft || 0), 0);
+      const osszeg = sz.reduce((a, x) => a + this._szOssz(x), 0);
       const rendezve = sz.every((x) => x.fizetve || x.nincs_fizetendo), lejart = sz.some((x) => x.lejart);
       const fiz = sz.filter((x) => x.fizetve).map((x) => x.fizetve_datum).filter(Boolean).sort().pop();
       const nyitott = sz.filter((x) => !x.fizetve && !x.nincs_fizetendo);
       const hatarido = nyitott.map((x) => x.hatarido).filter(Boolean).sort()[0];
       const allapot = rendezve ? (sz.every((x) => x.nincs_fizetendo) ? "nincs fizetendő" : `fizetve${fiz ? " " + nap(fiz) : ""}`)
         : lejart ? `lejárt${hatarido ? " · határidő " + nap(hatarido) : ""}` : `befizetendő${hatarido ? " · határidő " + nap(hatarido) : ""}`;
-      return { c: f.nev, e: ft(osszeg), pipa: rendezve, rossz: lejart,
+      return { c: f.nev, e: ft(osszeg), pipa: rendezve, rossz: lejart, varhato: !rendezve && !lejart,
         al: [teteles ? `${sz.length} tétel díja` : `${sz.length > 1 ? sz.length + " számla, " : "számla "}${sz.map((x) => nap(x.kelte)).join(", ")}`, allapot,
           th.varhato_ft ? `még várható ~${ft(th.varhato_ft)}` : null, eves].filter(Boolean).join(" · ") };
     }

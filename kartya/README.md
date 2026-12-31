@@ -102,6 +102,7 @@ A régi típusnév (`custom:energia-kozpont-kartya`) is működik.
 
 ## Változások
 
+- **1.21.1** (2026-12-31, Energia-ütemező 1.8.1) – kifizetetlen számla dőlt naranccsal; a mínuszos számla 0 Ft, a lezárt fiók végszámlája mínusz.
 - **1.21.0** (2026-12-30, Energia-ütemező 1.8.0) – a Költségek oldalon hónaplapozás: jobbra-balra húzva (vagy ‹ › gombbal) az előző / következő hónap számlái a Számla csempén és a Számla, ill. a Minden szerződéstípus felugróban, pénztárkönyv szerint (a kifizetés hónapja). Visszafelé az első tárolt számláig, előre a következő hónapig. Rezsikövető 2.15.0+ kell hozzá.
 - **1.20.0** (2026-12-26, Energia-ütemező 1.7.0) – a klíma állapota a mért teljesítményből (`klima_teljesitmeny`): sok klíma „idle”-t jelez, miközben alacsony fokozaton fűt; mérés nélkül fűtés üzemmódban „fűtés be, a klíma szerint most nem fűt”.
 - **1.19.0** (2026-12-26, Energia-ütemező 1.6.0) – az előfizetéses fiók (Rezsikövető 2.11.1+) tételei behúzott alsorokként a Számla és a Minden szerződéstípus felugróban: e havi díj és állapot (fizetve / fizetendő / lejárt), a szerződéseknél a feltételek is.

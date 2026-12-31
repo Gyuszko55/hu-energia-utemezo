@@ -1,5 +1,11 @@
 # Változásnapló
 
+## 1.8.1 – 2026-12-31
+
+- **Ház és rezsi kártya (1.21.1) – havi számlák a tényleges fizetés szerint** (a Rezsikövető 2.17.0 szabályaihoz):
+  a megérkezett, még ki nem fizetett számla összege dőlt narancs betűvel látszik (a lejárt piros marad); a mínuszos
+  számla összege a fiók sorában is 0 Ft; a lezárt fiók mínuszos végszámlája az összesenben mínuszként számít.
+
 ## 1.8.0 – 2026-12-30
 
 - **Ház és rezsi kártya (1.21.0) – hónaplapozás a Költségek oldalon:** a „Mibe kerül” oszlopot jobbra-balra húzva
